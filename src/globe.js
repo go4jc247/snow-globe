@@ -103,7 +103,7 @@ function glass(){
 
 // ---------- coconut
 const NF=4600,p=new Float32Array(NF*3),vel=new Float32Array(NF*3),rot=new Float32Array(NF*3),spin=new Float32Array(NF*3),size=new Float32Array(NF),on=new Uint8Array(NF),aim=new Float32Array(NF*3);
-let moving=0,stir=0,swirl=1,T=0;
+let moving=0,swirl=1,T=0;
 const O=new THREE.Object3D();
 function put(i){O.position.set(p[i*3],p[i*3+1],p[i*3+2]);O.rotation.set(rot[i*3],rot[i*3+1],rot[i*3+2]);O.scale.setScalar(size[i]);O.updateMatrix();flakes.setMatrixAt(i,O.matrix)}
 function coconut(){
@@ -117,31 +117,48 @@ function flakeMat(){const m=new THREE.MeshBasicMaterial({side:2,toneMapped:false
     vL=vec3(.13,.17,.29)+vec3(1.,.55,.22)*.013/(d*d+.012)+vec3(.8,.9,1.)*pow(max(sin(t*2.1+ph*40.),0.),24.)*.9;`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vL;uniform float dark;').replace('#include <opaque_fragment>','outgoingLight*=mix(vec3(1.),vL,dark);\n#include <opaque_fragment>')};return m}
 function lay(i){rot[i*3]=(Math.random()-.5)*.7;rot[i*3+1]=Math.random()*6.283;rot[i*3+2]=(Math.random()-.5)*.5;on[i]=0}
-// every flake gets its own spot, picked evenly through the whole inside of the glass
+// Shaking stirs the water, and the water carries the coconut. The whole body of water keeps turning and
+// slows down over about half a minute. On top of that there is a slow roll (up in the middle, down along the
+// glass) and a handful of eddies that push some flakes up while others sink. Every flake has its own sinking
+// speed, its own moment to let go, and follows the turning a little faster or slower than its neighbour.
+const sink=new Float32Array(NF),late=new Float32Array(NF),ride=new Float32Array(NF),rest=new Float32Array(NF),grip=new Float32Array(NF),stray=new Float32Array(NF);
+const EDDY=Array.from({length:5},(_,i)=>{const a=i*2.4+.3,b=[.35,-.6,.1,.75,-.25][i],k=[13,16,20,24,18][i],n=[Math.cos(a)*Math.cos(b),Math.sin(b),Math.sin(a)*Math.cos(b)],q=i*1.9,u=[-Math.sin(a),0,Math.cos(a)],v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+  return{k:n.map(c=>c*k),a:u.map((c,j)=>c*Math.cos(q)+v[j]*Math.sin(q)),w:.5+.23*i,p:i*2.1}});
+let ang=0,t0=0,spin0=0,om=0;
 function toss(){
-  swirl=Math.random()<.5?-1:1;stir=1;ang=0;t0=T;const m=R-.012;
-  for(let i=0;i<NF;i++){const k=i*3;let x,y,z,g=0;do{x=(Math.random()*2-1)*m;y=(Math.random()*2-1)*m;z=(Math.random()*2-1)*m;g++}while((x*x+y*y+z*z>m*m||y+CY<ground(x,z)+.012)&&g<60);aim[k]=x;aim[k+1]=y+CY;aim[k+2]=z;
-    if(!on[i]){on[i]=1;for(let a=0;a<3;a++)spin[k+a]=(Math.random()-.5)*9}vel[k]+=(Math.random()-.5)*.35;vel[k+1]+=.15+Math.random()*.35;vel[k+2]+=(Math.random()-.5)*.35}
+  if(Math.abs(om)<.25)swirl=Math.random()<.5?-1:1;spin0=Math.abs(om);ang=0;t0=T;const m=R-.012;
+  for(let i=0;i<NF;i++){const k=i*3;let x,y,z,g=0;
+    do{x=(Math.random()*2-1)*m;y=(Math.random()*2-1)*m;z=(Math.random()*2-1)*m;g++}while((x*x+y*y+z*z>m*m||y+CY<ground(x,z)+.02||Math.random()>.62+.38*y/m)&&g<60);   // everywhere, a little more of it up high
+    aim[k]=x;aim[k+1]=y+CY;aim[k+2]=z;sink[i]=.007+.024*Math.random()**1.8;late[i]=1.5+7*Math.random()**1.3;ride[i]=.72+.46*Math.random();rest[i]=.257*Math.sqrt(Math.random());grip[i]=.012+.03*Math.random();stray[i]=(Math.random()-.5)*3.4;
+    if(!on[i]){on[i]=1;for(let a=0;a<3;a++)spin[k+a]=(Math.random()-.5)*9}vel[k]+=(Math.random()-.5)*.3;vel[k+1]+=.1+Math.random()*.3;vel[k+2]+=(Math.random()-.5)*.3}
   moving=NF}
-let ang=0,t0=0;
 function step(dt){
-  T+=dt;stir=Math.max(0,stir-dt/3.4);moving=0;const lift=Math.min(1,stir*2.2),drag=1-Math.exp(-dt*4.2),om=swirl*1.5*lift;ang+=om*dt;const ca=Math.cos(ang),sa=Math.sin(ang);
-  for(let i=0;i<NF;i++){if(!on[i])continue;const k=i*3;let x=p[k],y=p[k+1],z=p[k+2];const ph=i*1.7,fall=.026+size[i]*1.7;
-    let wx=.012*Math.sin(T*1.3+ph),wz=.012*Math.cos(T*1.1+ph*1.3),wy=-fall;const r0=Math.hypot(aim[k],aim[k+2]);if(lift<1&&T-t0<11&&r0>.01&&ground(x,z)<.03){const q=r0/R,f=.258*Math.sqrt(1-Math.pow(Math.max(0,1-q*q),1.5))/r0,ax=(aim[k]*ca+aim[k+2]*sa)*f,az=(-aim[k]*sa+aim[k+2]*ca)*f;wx+=Math.max(-.05,Math.min(.05,(ax-x)*.7));wz+=Math.max(-.05,Math.min(.05,(az-z)*.7))}
-    if(lift>0){const ax=aim[k]*ca+aim[k+2]*sa,az=-aim[k]*sa+aim[k+2]*ca;const fx=(ax-x)*3.4+om*z,fy=(aim[k+1]-y)*3.4+.03*Math.sin(T*2.1+ph),fz=(az-z)*3.4-om*x;wx+=(fx-wx)*lift;wy+=(fy-wy)*lift;wz+=(fz-wz)*lift}
+  T+=dt;moving=0;const t=T-t0,up=Math.min(1,t/.8);om=swirl*(spin0+(2.5-spin0)*up)*Math.exp(-Math.max(0,t-1)/13);ang+=om*dt;
+  const ca=Math.cos(ang),sa=Math.sin(ang),e=(.09*Math.exp(-t/4)+.06*Math.exp(-t/18))*up,roll=.030*Math.exp(-t/16)*up,drag=1-Math.exp(-dt*5),even=.24*Math.min(1,t/14),calm=t>50;
+  const W=EDDY.map(q=>q.w*T+q.p);
+  for(let i=0;i<NF;i++){if(!on[i])continue;const k=i*3,x=p[k],y=p[k+1],z=p[k+2],dy=y-CY,g0=ground(x,z),r=Math.hypot(x,z)+1e-5,q=(r*r+dy*dy)/(R*R);
+    const low=Math.min(1,Math.max(.12,(y-g0)/.03)),w=om*ride[i]*(1-.75*q*q*q)*low;       // water drags along the glass and the ground
+    const ex=x*ca-z*sa,ez=x*sa+z*ca;let ax=0,ay=0,az=0;                                    // the eddies travel round with the water
+    for(let j=0;j<5;j++){const d=EDDY[j],s=Math.sin(d.k[0]*ex+d.k[1]*y+d.k[2]*ez+W[j]+stray[i]);ax+=d.a[0]*s;ay+=d.a[1]*s;az+=d.a[2]*s}
+    const out=roll*1.3*dy/R*(r/R)*low+(rest[i]-r)*even;
+    let wx=(ax*ca+az*sa)*e*low+x/r*out,wz=(-ax*sa+az*ca)*e*low+z/r*out,wy=ay*e*low+roll*(1-2.3*r*r/(R*R))*low-sink[i]*(calm?2.5:1);
+    if(dy>0&&q>.3){const f=(wx*x+wy*dy+wz*z)/(q*R*R)*Math.min(1,(q-.3)*2);if(f>0){wx-=f*x;wy-=f*dy;wz-=f*z}}                // currents bend along the glass instead of pinning flakes to it
+    const hold=Math.min(1,Math.max(0,1-(t-late[i])/1.6));if(hold>0){const h=hold*up,tx=aim[k]*ca+aim[k+2]*sa,tz=-aim[k]*sa+aim[k+2]*ca;wx+=((tx-x)*2.8-wx)*h;wy+=((aim[k+1]-y)*2.8+ay*e-wy)*h;wz+=((tz-z)*2.8-wz)*h}
     vel[k]+=(wx-vel[k])*drag;vel[k+1]+=(wy-vel[k+1])*drag;vel[k+2]+=(wz-vel[k+2])*drag;
-    let nx=x+vel[k]*dt,ny=y+vel[k+1]*dt,nz=z+vel[k+2]*dt;
-    const dy=ny-CY,d=Math.hypot(nx,dy,nz),m=R-.008;if(d>m){const f=m/d;nx*=f;nz*=f;ny=CY+dy*f}
-    const g=ground(nx,nz);
-    if(ny<g+.0012){
-      if(lift>.5){if(g<.022)ny=g+.0014}                                   // still whirling
-      else if(y<ground(x,z)-.006){ny=y+.22*dt;vel[k+1]=.1}                // caught inside something: rise out
-      else if(g-y>.006){nx=x;nz=z;vel[k]*=-.4;vel[k+2]*=-.4;ny=Math.max(ny,ground(x,z)+.0012);if(ny<=ground(x,z)+.0013&&lift===0)lay(i)}   // met a wall
-      else if(lift===0){let slid=false;if(g>.02&&size[i]*7919%1<.86){let bx=0,bz=0,bg=g-.003;for(let q=0;q<8;q++){const a=q*.7854+ph,X=nx+.011*Math.sin(a),Z=nz+.011*Math.cos(a),h=ground(X,Z);if(h<bg&&X*X+Z*Z<.065){bg=h;bx=X-nx;bz=Z-nz}}if(bx||bz){nx+=bx*Math.min(1,dt*9);nz+=bz*Math.min(1,dt*9);slid=true}}   // slide off candy and roof
-        ny=Math.max(g,ground(nx,nz))+.0014;if(!slid){lay(i);ny=g+.0012;vel[k]=vel[k+1]=vel[k+2]=0}}
-      else ny=g+.0014}
-    if(T-t0>17&&ny-g<.03){nx=x;nz=z;ny=ground(x,z)+.0012;lay(i);vel[k]=vel[k+1]=vel[k+2]=0}   // the last few come to rest
-    p[k]=nx;p[k+1]=ny;p[k+2]=nz;if(on[i]){moving++;const w=.3+lift*.9;for(let a=0;a<3;a++)rot[k+a]+=spin[k+a]*dt*w}put(i)}
+    const turn=(w+(om-w)*Math.min(1,hold*up))*dt,ct=1-turn*turn/2,vx=vel[k]*ct+vel[k+2]*turn;vel[k+2]=vel[k+2]*ct-vel[k]*turn;vel[k]=vx;   // turning with the water is a pure circle, so nothing gets flung to the glass
+    let nx=x*ct+z*turn+vel[k]*dt,ny=y+vel[k+1]*dt,nz=z*ct-x*turn+vel[k+2]*dt;
+    const ddy=ny-CY,d=Math.hypot(nx,ddy,nz),m=R-.008;if(d>m){const f=m/d;nx*=f;nz*=f;ny=CY+ddy*f}
+    let g=ground(nx,nz);
+    if(ny<g+.0012){const sp=Math.hypot(vel[k],vel[k+2])+Math.abs(w)*r;
+      if(y<g0-.006){ny=y+.22*dt;vel[k+1]=.1}                                                 // caught inside something: rise out
+      else if(g-y>.006){                                                                     // met a wall: slip along it
+        if(y>=ground(nx,z)){nz=z;vel[k+2]*=.4}else if(y>=ground(x,nz)){nx=x;vel[k]*=.4}else{nx=x;nz=z;vel[k]*=.3;vel[k+2]*=.3}
+        g=ground(nx,nz);ny=Math.max(ny,g+.0013);if(hold>0||sp>.05)vel[k+1]=Math.max(vel[k+1],.05)}
+      else if(hold>0||sp>grip[i]&&!calm){ny=g+.0014;if(hold<=0)vel[k+1]=sp*.35*Math.sin(i+T*3)}  // the current still sweeps it along the ground
+      else{let slid=false;if(g>.02&&i*.618%1<.86){let bx=0,bz=0,bg=g-.003;for(let c=0;c<8;c++){const a=c*.7854+i,X=nx+.011*Math.sin(a),Z=nz+.011*Math.cos(a),h=ground(X,Z);if(h<bg&&X*X+Z*Z<.065){bg=h;bx=X-nx;bz=Z-nz}}if(bx||bz){const f=Math.min(1,dt*9);nx+=bx*f;nz+=bz*f;slid=true}}   // slide off candy and roof
+        g=ground(nx,nz);ny=g+.0014;if(!slid||t>58){lay(i);ny=g+.0012;vel[k]=vel[k+1]=vel[k+2]=0}}}
+    if(t>62&&on[i]&&ny-ground(nx,nz)<.02){lay(i);ny=ground(nx,nz)+.0012;vel[k]=vel[k+1]=vel[k+2]=0}
+    p[k]=nx;p[k+1]=ny;p[k+2]=nz;if(on[i]){moving++;const f=.12+Math.min(1,Math.hypot(vel[k],vel[k+1],vel[k+2])*4);for(let a=0;a<3;a++)rot[k+a]+=spin[k+a]*dt*f}put(i)}
   flakes.instanceMatrix.needsUpdate=true}
 
 // ---------- shake
@@ -149,7 +166,7 @@ let shakeT=-1,again=0;
 function shake(){audio();SND.shake();toss();shakeT=still?-1:0;again=0;$('#hint').classList.add('gone');need=true}
 function wobble(dt){if(shakeT<0)return;shakeT+=dt;const L=1.25,k=shakeT/L;if(k>=1){shakeT=-1;globe.position.set(0,0,0);globe.rotation.set(0,0,0);return}
   const e=Math.sin(Math.PI*Math.min(k*1.0,1))**.7,w=shakeT*30;const s=Math.sin(w)*e;globe.position.set(AZ*s*.034,Math.abs(Math.sin(w*.5))*e*.03+e*.012,-AX*s*.034);globe.rotation.set(AX*-s*.10,Math.sin(w*.6)*e*.05,AZ*-s*.10);
-  if(k>.35&&!again){again=1;for(let i=0;i<NF;i++){const q=i*3;vel[q+1]+=(Math.random()-.4)*.3;vel[q]+=(Math.random()-.5)*.3;vel[q+2]+=(Math.random()-.5)*.3}stir=1}}
+  if(k>.35&&!again){again=1;for(let i=0;i<NF;i++){const q=i*3;vel[q+1]+=(Math.random()-.4)*.3;vel[q]+=(Math.random()-.5)*.3;vel[q+2]+=(Math.random()-.5)*.3}}}
 
 // ---------- glow and shimmer, seen when the lights are low
 let halo,glit;
@@ -196,13 +213,12 @@ function pose(t){ // t in seconds since the tap
   const f=1-sm(t,3.3,4.3),fl=1-sm(t,1.75,2.35);for(const m of box.mats)m.opacity=f;box.lid.visible=fl>.02;box.lid.scale.setScalar(Math.max(.02,fl));globe.visible=t>1.0;glow.material.opacity=sm(t,1.0,1.7)*(1-sm(t,2.0,3.0))*.5;glow.visible=glow.material.opacity>.01}
 let glow;
 function burst(){const t=new THREE.CanvasTexture(canvas(256,256,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(255,236,190,1)');g.addColorStop(.3,'rgba(255,205,120,.55)');g.addColorStop(1,'rgba(255,180,80,0)');c.fillStyle=g;c.fillRect(0,0,w,w)}));glow=new THREE.Sprite(new THREE.SpriteMaterial({map:t,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,opacity:0,toneMapped:false}));glow.scale.setScalar(1.35);glow.position.y=.2;glow.renderOrder=20;scene.add(glow);glow.visible=false}
-const ui=s=>{document.body.dataset.stage=['wrapped','opening','open'][s];for(const[id,on]of[['open',s===0],['dim',s===2],['go',s===2],['fly',s===2],['wrap',s===2],['music',s===2]])$('#'+id).hidden=!on};
+const ui=s=>{document.body.dataset.stage=['wrapped','opening','open'][s];for(const[id,on]of[['open',s===0],['dim',s===2],['go',s===2],['fly',s===2],['wrap',s===2]])$('#'+id).hidden=!on};
 function hint(t){const h=$('#hint');h.textContent=t;h.classList.toggle('gone',!t)}
 function unwrap(){if(!wrapped||openT>=0)return;ui(1);hint('');audio();SND.unwrap();openT=0;puffed=false;need=true;if(still)openT=4.2}
 let puffed=false;
 function opening(dt){if(openT<0)return;openT+=dt;pose(openT);need=true;if(openT>2.0&&!puffed){puffed=true;toss()}
-  if(openT>3.4&&windT<0&&!play)wind();
-  if(openT>4.35){openT=-1;wrapped=false;box.visible=false;ui(2);hint('Drag to turn it. The gold key plays the music')}}
+  if(openT>4.35){openT=-1;wrapped=false;box.visible=false;ui(2);hint('Drag to turn it. Wind the gold key for music')}}
 function rewrap(){stopFly();stopMusic();audio();SND.wrap();dim(false);wrapped=true;box.visible=true;pose(0);globe.visible=false;ui(0);hint('Something is waiting inside');home();need=true}
 
 // ---------- sound: every tone and noise is made here, nothing is a recording
@@ -236,7 +252,7 @@ const SND={
   shake(){if(!AC)return;const t=AC.currentTime+.01;
     for(let i=0;i<11;i++){const x=t+i*.105,e=Math.sin(Math.PI*Math.min(1,(i+1)/12));hiss(x,.15,{f:rnd(2600,3400),f2:rnd(5200,6800),q:.8,v:.60*e,a:.05,to:.3});
       for(let k=0;k<7;k++){const y=x+Math.random()*.1;pingGlass(y,.10*e*Math.random())}}                         // coconut against the glass
-    hiss(t+1.0,3.2,{f:6200,f2:3600,q:.6,v:.12,a:.3,to:.5});for(let i=0;i<26;i++)pingGlass(t+1.1+Math.random()**1.6*4,.012*Math.random())},
+    hiss(t+1.0,7,{f:6200,f2:3200,q:.6,v:.12,a:.3,to:.5});for(let i=0;i<26;i++)pingGlass(t+1.1+Math.random()**1.6*4,.012*Math.random())},
   click(t,v=.2){hiss(t,.018,{f:rnd(2900,3500),q:5,v:v*2.2,a:.001});thud(t+.001,520,v*.35,.03)}};
 function pingGlass(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=rnd(3800,8200);g.gain.setValueAtTime(Math.max(v,.0003),t);g.gain.exponentialRampToValueAtTime(.0002,t+.05);o.connect(g);g.connect(out);o.start(t);o.stop(t+.06)}
 
@@ -248,7 +264,7 @@ function schedule(){if(!play||!AC||AC.state!=='running')return;const now=AC.curr
     ms.forEach((m,j)=>{const v=(m===top?.30:.105)*(m>90?.8:1)*(m<60?1.15:1);const s=pluck(m,play.t+j*.004+Math.random()*.004,v);play.live.push(s)});if(play.live.length>90)play.live.splice(0,40);
     play.i++;let nb;if(play.i>=SCORE.length){play.i=0;play.r++;if(play.r>=TURNS){const p=play;setTimeout(()=>{if(play===p)stopMusic(true)},2500);p.done=true;clearInterval(p.h);return}nb=play.r*BEATS}else nb=play.r*BEATS+SCORE[play.i][0]/48;
     const b=play.r*BEATS+(play.i?k/48:0),d=play.i?nb-b:BEATS-k/48;play.t+=d*60/BPM/pace(nb);play.b=nb}}
-function label(){const b=$('#music');b.textContent=play||windT>=0?'Stop the music':'Wind the music';b.setAttribute('aria-pressed',!!(play||windT>=0))}
+function label(){$('#music').hidden=!(play||windT>=0)||wrapped||flyT>=0}   // only stops the music; the key is the one thing that starts it
 function wind(){if(play||windT>=0)return;if(!audio())return;windT=0;need=true;const t=AC.currentTime+.05;for(let i=0;i<27;i++)SND.click(t+i/27*1.75+(i%9>6?.03:0),.10+.05*(i%3));label()}
 function stopMusic(ended){windT=-1;if(play){clearInterval(play.h);if(!ended)for(const s of play.live)try{s.stop(AC.currentTime+.12)}catch(e){}play=null}label();need=true}
 const music=()=>play||windT>=0?stopMusic():wind();
@@ -279,8 +295,8 @@ function route(){const e=homeAt(),a=cam.position,b=ctl.target,th0=Math.atan2(a.x
   // stay clear of everything below
   const Y=S[3];for(let i=0;i<=FN;i++){const th=th0+(th1-th0)*S[1][i],r=S[2][i];if(r<.262){let g=0;for(let q=0;q<9;q++){const w=q?.03:0;g=Math.max(g,ground(r*Math.sin(th)+w*Math.sin(q*.785),r*Math.cos(th)+w*Math.cos(q*.785)))}Y[i]=Math.max(Y[i],g+.028)}}blur(Y,7);
   const bx=b.x,bz=b.z;FP={E,P:[],L:[],I:S[6]};for(let i=0;i<=FN;i++){const th=th0+(th1-th0)*S[1][i],r=S[2][i];FP.P.push(new THREE.Vector3(r*Math.sin(th),Y[i],r*Math.cos(th)));const f=Math.max(0,1-i/40);FP.L.push(new THREE.Vector3(Math.cos(th)*S[5][i]+bx*f,S[4][i],-Math.sin(th)*S[5][i]+bz*f))}}
-function fly(){if(flyT>=0){stopFly();return}homing=null;size_.touched=0;route();$('#wrap').hidden=$('#music').hidden=true;flyT=0;flown=false;ctl.enabled=false;hint('');$('#fly').textContent='Stop flying';$('#fly').setAttribute('aria-pressed',true)}
-function stopFly(){if(flyT<0)return;flyT=-1;$('#wrap').hidden=$('#music').hidden=false;ctl.enabled=true;$('#fly').textContent='Fly around';$('#fly').setAttribute('aria-pressed',false);fov=30;home();need=true}
+function fly(){if(flyT>=0){stopFly();return}homing=null;size_.touched=0;route();$('#wrap').hidden=true;flyT=0;label();flown=false;ctl.enabled=false;hint('');$('#fly').textContent='Stop flying';$('#fly').setAttribute('aria-pressed',true)}
+function stopFly(){if(flyT<0)return;flyT=-1;$('#wrap').hidden=false;label();ctl.enabled=true;$('#fly').textContent='Fly around';$('#fly').setAttribute('aria-pressed',false);fov=30;home();need=true}
 function flying(dt){if(flyT<0)return;flyT+=dt;if(flyT>=FP.E){stopFly();return}need=true;if(!flown&&flyT>7.5){flown=true;toss()}
   const x=flyT/FP.E*FN,i=Math.min(FN-1,x|0),k=x-i;cam.position.lerpVectors(FP.P[i],FP.P[i+1],k);ctl.target.lerpVectors(FP.L[i],FP.L[i+1],k);const I=FP.I[i]+(FP.I[i+1]-FP.I[i])*k;fov=30+(cam.aspect<.8?46:30)*I;setView(1-I);cam.lookAt(ctl.target)}
 function table(){
@@ -300,7 +316,7 @@ async function start(){
   await Promise.all([model(),document.fonts.load('200px "Great Vibes"','To Yulia, with love')]);
   stand();glass();coconut();glows();table();burst();gift();size_();addEventListener('resize',size_);
   globe.visible=true;ren.compile(scene,cam);ren.render(scene,cam);globe.visible=false;pose(0);globe.visible=false;
-  $('#load').hidden=true;ui(0);$('#open').onclick=unwrap;$('#go').onclick=()=>{hint('');shake()};$('#dim').onclick=()=>dim(!darkTo);$('#fly').onclick=fly;$('#wrap').onclick=rewrap;$('#music').onclick=()=>{hint('');music()};label();
+  ui(0);$('#open').onclick=unwrap;$('#go').onclick=()=>{hint('');shake()};$('#dim').onclick=()=>dim(!darkTo);$('#fly').onclick=fly;$('#wrap').onclick=rewrap;$('#music').onclick=()=>stopMusic();label();
   let dx=0,dy=0;$('#c').addEventListener('pointerdown',e=>{dx=e.clientX;dy=e.clientY});$('#c').addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-dx,e.clientY-dy)<8){if(wrapped)unwrap();else if(onKey(e.clientX,e.clientY)){hint('');music()}}});
   const tick=dt=>{U.t.value+=dt;lights(dt);const was=wrapped;opening(dt);if(openT>1.9&&!opening.h&&was){opening.h=1;wrapped=false;home();wrapped=true}if(openT<0)opening.h=0;if(moving||shakeT>=0){step(dt);wobble(dt);need=true}flying(dt);gliding(dt);turning(dt);if(dark>.02&&!still)need=true};
   let last=performance.now(),slow=0;const loop=n=>{requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);
@@ -308,6 +324,11 @@ async function start(){
     if(dt>.034&&!idle){if(++slow>45&&ren.getPixelRatio()>1.01){ren.setPixelRatio(Math.max(1,ren.getPixelRatio()-.5));size2();slow=0}}else if(slow)slow--;
     tick(dt);if(flyT<0)ctl.update();if(need){need=false;ren.render(scene,cam)}};requestAnimationFrame(loop);
   const size2=()=>{ren.setSize(innerWidth,innerHeight,false);for(const g of[halo,glit])g.material.uniforms.h.value=innerHeight*ren.getPixelRatio()};
-  window.ready3=true;window.dbg={scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0)ctl.update();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
+  window.ready3=true;window.dbg={state:()=>({t:T-t0,om}),vel,scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0)ctl.update();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
 }
-start().catch(e=>{$('#load').textContent='The snow globe could not load here. Try opening it in a newer browser.';console.error(e)});
+// The loading screen goes away only after the gift has really been drawn: the picture is finished on the
+// graphics chip and two more frames have passed.
+const load=$('#load'),frame=()=>new Promise(r=>requestAnimationFrame(r));
+start().then(async()=>{ctl.update();ren.render(scene,cam);const gl=ren.getContext();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));await frame();await frame();
+  load.classList.add('done');document.body.removeAttribute('aria-busy');setTimeout(()=>load.remove(),700)})
+  .catch(e=>{load.classList.add('failed');$('#loadtext').textContent='The snow globe could not load here. Check the internet connection, or try a newer browser.';console.error(e)});

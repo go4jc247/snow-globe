@@ -6,6 +6,12 @@ const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platf
 let prompt = null;
 
 if ('serviceWorker' in navigator) {
+  // A new version was saved in the background: show it now, unless the gift is already open.
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!['opening', 'open'].includes(document.body.dataset.stage)) location.reload();
+    }, { once: true });
+  }
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(console.error));
 }
 
