@@ -49,12 +49,25 @@ function room(){
   const g=new THREE.PMREMGenerator(ren),t=g.fromScene(s,.03).texture;g.dispose();return t}
 
 // ---------- the stand
+// Draws a line of lettering as large as its box allows, measured by its real ink so swashes can't cross the border.
+function fitText(c,text,font,x0,x1,y0,y1,spacing=0){
+  const size=s=>{c.font=font(s);if('letterSpacing'in c)c.letterSpacing=spacing*s+'px'};
+  c.textAlign='left';c.textBaseline='alphabetic';size(100);
+  const m=c.measureText(text),l=m.actualBoundingBoxLeft,r=m.actualBoundingBoxRight,u=m.actualBoundingBoxAscent,d=m.actualBoundingBoxDescent,k=Math.min((x1-x0)/(l+r),(y1-y0)/(u+d));
+  size(100*k);c.fillText(text,(x0+x1-(r-l)*k)/2,(y0+y1+(u-d)*k)/2);
+}
 function plaqueTextures(){
-  const W=1536,HH=512,ink=(c,w,h)=>{c.textAlign='center';c.textBaseline='middle';c.font='215px "Great Vibes",cursive';c.fillText('To Yulia,',w/2,176);c.font='190px "Great Vibes",cursive';c.fillText('with love',w/2+70,368)};
-  const frame=(c,w,h)=>{c.lineWidth=7;c.beginPath();c.roundRect(34,34,w-68,h-68,54);c.stroke();c.lineWidth=3;c.beginPath();c.roundRect(52,52,w-104,h-104,42);c.stroke()};
-  const col=canvas(W,HH,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#e9c878');g.addColorStop(.5,'#f7e2a4');g.addColorStop(1,'#d9b05a');c.fillStyle=g;c.fillRect(0,0,w,h);c.globalAlpha=.05;for(let i=0;i<700;i++){c.fillStyle=i%2?'#fff':'#5a3a08';c.fillRect(0,Math.random()*h,w,1)}c.globalAlpha=1;c.strokeStyle=c.fillStyle='#3a1a06';frame(c,w,h);ink(c,w,h)});
-  const bump=canvas(W,HH,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.filter='blur(2px)';c.strokeStyle=c.fillStyle='#000';frame(c,w,h);ink(c,w,h)});
-  const a=new THREE.CanvasTexture(col),b=new THREE.CanvasTexture(bump);a.colorSpace=THREE.SRGBColorSpace;a.anisotropy=b.anisotropy=8;return[a,b]}
+  const W=1536,HH=512,capitals=s=>`600 ${s}px "Cinzel",serif`,italic=s=>`italic 600 ${s}px "Cormorant Garamond",serif`;
+  const notched=(c,w,h,q,r,line)=>{c.lineWidth=line;c.beginPath();c.moveTo(q+r,q);c.lineTo(w-q-r,q);c.arc(w-q,q,r,Math.PI,Math.PI/2,true);c.lineTo(w-q,h-q-r);c.arc(w-q,h-q,r,-Math.PI/2,Math.PI,true);c.lineTo(q+r,h-q);c.arc(q,h-q,r,0,-Math.PI/2,true);c.lineTo(q,q+r);c.arc(q,q,r,Math.PI/2,0,true);c.closePath();c.stroke()};
+  const engrave=(c,w,h,ink)=>{c.strokeStyle=c.fillStyle=ink;notched(c,w,h,30,46,8);notched(c,w,h,50,44,3);
+    const y=285;c.lineWidth=4;for(const s of[-1,1]){c.beginPath();c.moveTo(w/2+s*46,y);c.lineTo(w/2+s*330,y);c.stroke()}
+    c.save();c.translate(w/2,y);c.rotate(Math.PI/4);c.fillRect(-13,-13,26,26);c.restore();
+    fitText(c,'TO YULIA',capitals,200,1336,112,246,.08);fitText(c,'with love from John',italic,240,1296,322,428)};
+  const col=canvas(W,HH,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#d9b262');g.addColorStop(.5,'#efd693');g.addColorStop(1,'#c99c48');c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.globalAlpha=.05;for(let i=0;i<700;i++){c.fillStyle=i%2?'#fff':'#4a2c06';c.fillRect(0,Math.random()*h,w,1)}c.globalAlpha=1;engrave(c,w,h,'#2b1404')});
+  const bump=canvas(W,HH,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.filter='blur(2px)';engrave(c,w,h,'#000')});
+  const a=new THREE.CanvasTexture(col),b=new THREE.CanvasTexture(bump);a.colorSpace=THREE.SRGBColorSpace;a.anisotropy=b.anisotropy=8;return[a,b];
+}
 function stand(){
   const env=scene.environment,L=(pts,mat,seg=128)=>{const m=new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(...p)).reverse(),seg),mat);globe.add(m);return m};
   const red=new THREE.MeshPhysicalMaterial({color:0x7d0a14,roughness:.32,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.9}),gold=new THREE.MeshStandardMaterial({color:0xe2b04e,metalness:1,roughness:.24}),green=new THREE.MeshPhysicalMaterial({color:0x0c4a28,roughness:.5,clearcoat:.5,clearcoatRoughness:.3,side:2}),berry=new THREE.MeshPhysicalMaterial({color:0xc4101c,roughness:.2,clearcoat:1});
@@ -76,7 +89,7 @@ function stand(){
     for(let k=0;k<3;k++){const d=a+(k-1)*.021;P.set((.297+(k===1?.007:0))*Math.sin(d),.0045+(k===1?-.002:.001),(.297+(k===1?.007:0))*Math.cos(d));S.set(1,1,1);M.compose(P,q.identity(),S);be.setMatrixAt(i*3+k,M)}}
   globe.add(lv,be);winder(gold);
   // the plaque, bent round the stand
-  const[col,bump]=plaqueTextures(),pw=.86,pg=new THREE.CylinderGeometry(.3125,.3125,.088,64,1,true,-pw/2,pw),mat=new THREE.MeshStandardMaterial({map:col,bumpMap:bump,bumpScale:2.2,metalness:.55,roughness:.36,envMapIntensity:.85});
+  const[col,bump]=plaqueTextures(),pw=.86,pg=new THREE.CylinderGeometry(.3125,.3125,.088,64,1,true,-pw/2,pw),mat=new THREE.MeshStandardMaterial({map:col,bumpMap:bump,bumpScale:2.4,metalness:.6,roughness:.36,envMapIntensity:.85});
   const pl=new THREE.Group(),front=new THREE.Mesh(pg,mat);
   // flare it slightly so it follows the curve of the stand
   const v=pg.attributes.position;for(let i=0;i<v.count;i++){const y=v.getY(i),k=1+(1-(y+.044)/.088)*.0265;v.setX(i,v.getX(i)*k);v.setZ(i,v.getZ(i)*k)}pg.computeVertexNormals();
@@ -385,7 +398,7 @@ async function start(){
   scene=new THREE.Scene();globe=new THREE.Group();scene.add(globe);cam=new THREE.PerspectiveCamera(30,1,.008,40);
   ctl=new OrbitControls(cam,$('#c'));ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.enablePan=false;ctl.minDistance=.16;ctl.minPolarAngle=.35;ctl.maxPolarAngle=1.56;ctl.addEventListener('change',()=>need=true);ctl.addEventListener('start',()=>{size_.touched=1;homing=null});
   scene.environment=room();key=new THREE.DirectionalLight(0xffe9cc,1.6);key.position.set(AX-AZ*.8,1.3,AZ+AX*.8);scene.add(key);lamp=new THREE.PointLight(0xffa04a,0,1.2,1.6);lamp.position.set(AX*.10,.12,AZ*.10);globe.add(lamp);
-  await Promise.all([model(),document.fonts.load('200px "Great Vibes"','To Yulia, with love')]);
+  await Promise.all([model(),document.fonts.load('200px "Great Vibes"','To Yulia, with love'),document.fonts.load('600 100px "Cinzel"','TO YULIA'),document.fonts.load('italic 600 100px "Cormorant Garamond"','with love from John')]);
   stand();glass();coconut();glows();table();burst();gift();size_();addEventListener('resize',size_);
   globe.visible=true;ren.compile(scene,cam);ren.render(scene,cam);globe.visible=false;pose(0);globe.visible=false;
   ui(0);$('#open').onclick=unwrap;$('#go').onclick=()=>{hint('');shake()};$('#dim').onclick=()=>dim(!darkTo);$('#fly').onclick=fly;$('#wrap').onclick=rewrap;$('#music').onclick=()=>stopMusic();label();

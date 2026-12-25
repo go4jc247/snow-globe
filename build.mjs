@@ -43,16 +43,18 @@ const scene = {
   mesh: await stamped('scene.bin'),
   pictures: await Promise.all([0, 1, 2].map(i => stamped(`picture${i}.jpg`))),
 };
-const [app, pwa, font] = await Promise.all(['app.js', 'pwa.js', 'great-vibes.woff2'].map(stamped));
+const fontFiles = ['great-vibes.woff2', 'cinzel.woff2', 'cormorant-garamond-italic.woff2'];
+const [app, pwa, ...fonts] = await Promise.all(['app.js', 'pwa.js', ...fontFiles].map(stamped));
 const escapeHtml = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const page = (await readFile('src/page.html', 'utf8'))
+let page = (await readFile('src/page.html', 'utf8'))
   .replace('@NAME@', () => escapeHtml(config.shortName))
   .replace(/<title>.*?<\/title>/, () => `<title>${escapeHtml(config.name)}</title>`)
   .replace('@SCENE@', () => JSON.stringify(scene))
-  .replace('@APP@', app).replace('@PWA@', pwa).replace('great-vibes.woff2', font);
+  .replace('@APP@', app).replace('@PWA@', pwa);
+fontFiles.forEach((file, i) => { page = page.replace(file, fonts[i]); });
 await writeFile('docs/index.html', page);
 
-const files = ['./', app, pwa, font, scene.meta, scene.mesh, ...scene.pictures,
+const files = ['./', app, pwa, ...fonts, scene.meta, scene.mesh, ...scene.pictures,
   'manifest.webmanifest', 'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const contents = await Promise.all(['manifest.webmanifest', 'icons/icon-180.png'].map(f => readFile(`docs/${f}`)));
 const worker = await readFile('src/sw.js', 'utf8');
