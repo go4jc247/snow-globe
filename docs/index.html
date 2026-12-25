@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Yulia's Snow Globe</title>
+<meta name="description" content="A gift to open: a gingerbread house in a 3D snow globe.">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#10231b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-64.png" type="image/png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="For Yulia">
+<style>
+@font-face{font-family:"Great Vibes";src:url(great-vibes.woff2?1aa4e208cd) format("woff2")}
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{color:#fff3df;font:17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;background:#10231b}
+#room{position:fixed;inset:0;width:100%;height:100%}#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#bar{position:fixed;inset:auto 0 0;display:grid;justify-items:center;gap:10px;padding:12px 12px calc(18px + env(safe-area-inset-bottom));pointer-events:none}
+#row{display:flex;gap:8px;justify-content:center;width:100%;max-width:520px}
+button{pointer-events:auto;font:inherit;font-weight:700;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:999px;min-height:54px}
+.main{flex:1.05;font-size:18px;padding:10px 12px;color:#3a1204;background:linear-gradient(#ffe3a0,#e6b14c);border:0;box-shadow:0 2px 0 #9c6a1b,0 10px 26px #0008}.main:active{transform:translateY(2px)}
+.side{flex:1;font-size:15px;line-height:1.15;padding:8px 10px;color:#fff3df;background:#1a2a20e6;border:1.5px solid #e6b14c99}.side[aria-pressed=true]{background:#e6b14c;color:#3a1204}
+#open{flex:none;padding:12px 34px;font-size:19px}#wrap,#music{position:fixed;top:calc(12px + env(safe-area-inset-top));min-height:44px;padding:8px 16px;font-size:14px}
+#wrap{right:calc(12px + env(safe-area-inset-right))}#music{left:calc(12px + env(safe-area-inset-left))}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#hint{margin:0;font-size:15px;color:#f3e2c6;text-shadow:0 1px 6px #000a;transition:opacity .6s}#hint.gone{opacity:0}
+#roomN{position:fixed;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.6s}.dark #roomN{opacity:1}
+#install{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));min-height:44px;padding:8px 16px;font-size:14px}body:not([data-stage=wrapped]) #install{display:none}
+#how{max-width:340px;border:1.5px solid #e6b14c99;border-radius:22px;padding:24px;color:#fff3df;background:#16291f;text-align:center}#how::backdrop{background:#000a}#how img{width:84px;height:84px;border-radius:19px}#how h2{margin:12px 0 8px;font-size:20px}#how ol{margin:0 0 18px;padding-left:22px;text-align:left}#how li{margin:6px 0}#how button{width:100%}
+</style></head><body>
+<canvas id="room" aria-hidden="true"></canvas><canvas id="roomN" aria-hidden="true"></canvas><canvas id="c" role="img" aria-label="A gingerbread house in a snow globe on a red and gold stand. The plaque says: To Yulia, with love. Drag to turn it, pinch to zoom."></canvas>
+<div id="load">Wrapping your gift…</div>
+<button id="music" class="side" aria-pressed="false" hidden>Wind the music</button><button id="wrap" class="side" hidden>Wrap it again</button><button id="install" class="side" hidden>Install app</button><dialog id="how"><img src="icons/icon-180.png" alt=""><h2>Put it on your Home Screen</h2><ol><li>Tap <b>Share</b>. In Safari it may be under the <b>…</b> button.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>.</li></ol><button class="main">Got it</button></dialog><div id="bar"><p id="hint">Something is waiting inside</p><div id="row"><button id="open" class="main" hidden>Open your gift</button><button id="dim" class="side" aria-pressed="false" hidden>Dim the lights</button><button id="go" class="main" hidden>Shake it</button><button id="fly" class="side" aria-pressed="false" hidden>Fly around</button></div></div>
+<script>{const paint=(id,night)=>{const c=document.getElementById(id),w=c.width=innerWidth,h=c.height=innerHeight,x=c.getContext('2d'),ty=h*.70;let s=11;const r=()=>(s=s*16807%2147483647)/2147483647;
+let g=x.createLinearGradient(0,0,0,ty);g.addColorStop(0,night?'#03080c':'#0c1d17');g.addColorStop(1,night?'#0a1716':'#1d3a2b');x.fillStyle=g;x.fillRect(0,0,w,h);
+g=x.createRadialGradient(w*.5,h*.42,0,w*.5,h*.42,Math.max(w,h)*.55);g.addColorStop(0,`rgba(255,170,90,${night?.12:.26})`);g.addColorStop(1,'rgba(255,190,110,0)');x.fillStyle=g;x.fillRect(0,0,w,ty);
+const u=Math.min(w,h);for(let i=0;i<46;i++){const px=r()*w,py=r()*ty*.94,q=u*(.012+r()*.038),k=['255,196,104','255,226,170','255,120,84','255,176,84'][i%4],m=night?.42:1;g=x.createRadialGradient(px,py,q*.2,px,py,q);g.addColorStop(0,`rgba(${k},${.30*m})`);g.addColorStop(.86,`rgba(${k},${.36*m})`);g.addColorStop(1,`rgba(${k},0)`);x.fillStyle=g;x.beginPath();x.arc(px,py,q,0,7);x.fill()}
+const t=night?['#160a06','#100704','#070302']:['#4a2212','#38180c','#1c0b06'];g=x.createLinearGradient(0,ty-h*.03,0,h);g.addColorStop(0,'rgba(40,18,10,0)');g.addColorStop(.12,t[0]);g.addColorStop(.5,t[1]);g.addColorStop(1,t[2]);x.fillStyle=g;x.fillRect(0,ty-h*.03,w,h)},draw=()=>{paint('room',0);paint('roomN',1)};draw();addEventListener('resize',draw)}</script>
+<script>window.SCENE={"meta":"scene.json?e45a5b2e3f","mesh":"scene.bin?cea81b24f5","pictures":["picture0.jpg?f04535ea22","picture1.jpg?54c19f3ef9","picture2.jpg?4195c2eccc"]}</script><script src="app.js?c52ea744eb" defer></script><script src="pwa.js?63d170b2c0" defer></script></body></html>
