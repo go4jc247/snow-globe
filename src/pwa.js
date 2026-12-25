@@ -1,4 +1,7 @@
 // Installing and offline use.
+// Ask the phone to keep the saved files even when it runs low on space.
+navigator.storage?.persist?.().catch(() => {});
+
 const button = document.getElementById('install');
 const how = document.getElementById('how');
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
