@@ -25,4 +25,4 @@ After a change, run `npm install` once and then `npm run build`, and push to `ma
 
 ## Credits
 
-Music: Tchaikovsky, from the public domain score in the [MuseTrainer library](https://github.com/musetrainer/library). The sound is generated in the browser. The 3D scene is drawn with [three.js](https://threejs.org) (MIT). The lettering uses the Cinzel, Cormorant Garamond and Great Vibes fonts (SIL Open Font License).
+Music: Tchaikovsky, from the public domain score in the [MuseTrainer library](https://github.com/musetrainer/library). The sound is generated in the browser. The 3D scene is drawn with [three.js](https://threejs.org) (MIT). The plaque uses the Great Vibes font (SIL Open Font License).

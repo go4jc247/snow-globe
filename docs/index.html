@@ -5,8 +5,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Snow Globe">
 <style>
 @font-face{font-family:"Great Vibes";src:url(great-vibes.woff2?1aa4e208cd) format("woff2")}
-@font-face{font-family:"Cinzel";font-weight:600;src:url(cinzel.woff2?afa879d497) format("woff2")}
-@font-face{font-family:"Cormorant Garamond";font-weight:600;font-style:italic;src:url(cormorant-garamond-italic.woff2?e658191471) format("woff2")}
 :root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden}
 body{color:#fff3df;font:17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;background:#10231b}
@@ -36,4 +34,4 @@ let g=x.createLinearGradient(0,0,0,ty);g.addColorStop(0,night?'#03080c':'#0c1d17
 g=x.createRadialGradient(w*.5,h*.42,0,w*.5,h*.42,Math.max(w,h)*.55);g.addColorStop(0,`rgba(255,170,90,${night?.12:.26})`);g.addColorStop(1,'rgba(255,190,110,0)');x.fillStyle=g;x.fillRect(0,0,w,ty);
 const u=Math.min(w,h);for(let i=0;i<46;i++){const px=r()*w,py=r()*ty*.94,q=u*(.012+r()*.038),k=['255,196,104','255,226,170','255,120,84','255,176,84'][i%4],m=night?.42:1;g=x.createRadialGradient(px,py,q*.2,px,py,q);g.addColorStop(0,`rgba(${k},${.30*m})`);g.addColorStop(.86,`rgba(${k},${.36*m})`);g.addColorStop(1,`rgba(${k},0)`);x.fillStyle=g;x.beginPath();x.arc(px,py,q,0,7);x.fill()}
 g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.addColorStop(.35,night?'#050605':'#0f130d');g.addColorStop(1,night?'#030302':'#0a0805');x.fillStyle=g;x.fillRect(0,ty-h*.12,w,h)},draw=()=>{paint('room',0);paint('roomN',1)};draw();addEventListener('resize',draw)}</script>
-<script>window.SCENE={"meta":"scene.json?e45a5b2e3f","mesh":"scene.bin?cea81b24f5","pictures":["picture0.jpg?f04535ea22","picture1.jpg?54c19f3ef9","picture2.jpg?4195c2eccc"]}</script><script src="app.js?ac2ab19b9c" defer></script><script src="pwa.js?e14cac6ebd" defer></script></body></html>
+<script>window.SCENE={"meta":"scene.json?e45a5b2e3f","mesh":"scene.bin?cea81b24f5","pictures":["picture0.jpg?f04535ea22","picture1.jpg?54c19f3ef9","picture2.jpg?4195c2eccc"]}</script><script src="app.js?f70f565b04" defer></script><script src="pwa.js?e14cac6ebd" defer></script></body></html>
