@@ -177,7 +177,9 @@ function glows(){
   halo=mk(P,C,S,'v=pow(max(1.-r,0.),2.2);','a=dark*(.85+.15*sin(t*1.3+ph*30.));w.z+=.012;');
   const Q=[],D=[],E=[];for(let i=0;i<900;i++){const a=Math.random()*6.283,r=.257*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);Q.push(x,ground(x,z)+.0018,z);const k=Math.random();D.push(...(k<.25?[1,.82,.55]:k<.4?[.7,1,.95]:[.85,.93,1]));E.push(.006+Math.random()*.010)}
   glit=mk(Q,D,E,'v=pow(max(1.-r,0.),3.)+.75*max(0.,1.-abs(q.x)*14.)*pow(max(1.-abs(q.y),0.),2.)+.75*max(0.,1.-abs(q.y)*14.)*pow(max(1.-abs(q.x),0.),2.);','a=(.10+.90*dark)*pow(max(sin(t*(.7+ph*1.5)+ph*80.),0.),9.);w.z+=.002;')}
-function lights(dt){const k=still?1:Math.min(1,dt*2.4);if(Math.abs(darkTo-dark)>.002){dark+=(darkTo-dark)*k;need=true}else dark=darkTo;U.dark.value=dark;scene.environmentIntensity=1-.86*dark;key.intensity=1.6*(1-.93*dark);lamp.intensity=.11*dark;shadow.material.opacity=1-.25*dark}
+function lights(dt){const k=still?1:Math.min(1,dt*2.4);if(Math.abs(darkTo-dark)>.002){dark+=(darkTo-dark)*k;need=true}else dark=darkTo;U.dark.value=dark;scene.environmentIntensity=1-.86*dark;key.intensity=1.6*(1-.93*dark);lamp.intensity=.11*dark;shadow.material.opacity=1-.25*dark;
+  // in the dark the wood turns softer and catches the warm light coming out of the globe
+  for(const[m,e,r]of woods){m.envMapIntensity=e*(1-.62*dark);m.roughness=r+(.9-r)*dark;if(m.clearcoat)m.clearcoat=.3-.27*dark}pool.material.opacity=.9*dark*(wrapped?0:1)}
 function dim(v){darkTo=v?1:0;document.body.classList.toggle('dark',!!v);$('#dim').textContent=v?'Lights on':'Dim the lights';$('#dim').setAttribute('aria-pressed',!!v);need=true}
 
 // ---------- the gift box
@@ -299,18 +301,60 @@ function fly(){if(flyT>=0){stopFly();return}homing=null;size_.touched=0;route();
 function stopFly(){if(flyT<0)return;flyT=-1;$('#wrap').hidden=false;label();ctl.enabled=true;$('#fly').textContent='Fly around';$('#fly').setAttribute('aria-pressed',false);fov=30;home();need=true}
 function flying(dt){if(flyT<0)return;flyT+=dt;if(flyT>=FP.E){stopFly();return}need=true;if(!flown&&flyT>7.5){flown=true;toss()}
   const x=flyT/FP.E*FN,i=Math.min(FN-1,x|0),k=x-i;cam.position.lerpVectors(FP.P[i],FP.P[i+1],k);ctl.target.lerpVectors(FP.L[i],FP.L[i+1],k);const I=FP.I[i]+(FP.I[i+1]-FP.I[i])*k;fov=30+(cam.aspect<.8?46:30)*I;setView(1-I);cam.lookAt(ctl.target)}
+// ---------- the round wood table, and the floor it stands on
+const TOP=-.1737,TR=1.3,TALL=1.72;let wood,floor,pool,woods=[];
+function grain(c,w,h,x0,y0,L,W,hue,sat,lit,rnd,n){ // one board, grain running along x
+  c.save();c.beginPath();c.rect(x0,y0,L,W);c.clip();c.fillStyle=`hsl(${hue} ${sat}% ${lit}%)`;c.fillRect(x0,y0,L,W);
+  const a=rnd()*9,b=rnd()*9,knot=rnd()<.4?[x0+rnd()*L,y0+W*(.3+rnd()*.4),W*(.05+rnd()*.06)]:null,wave=(x,v)=>Math.sin(x/L*5+a)*W*.05+Math.sin(x/L*13+b+v*2)*W*.018;
+  for(let i=0;i<n;i++){const v=rnd(),dark=rnd()<.68;c.strokeStyle=dark?`hsla(${hue-5} ${sat+8}% ${lit*.42}% / ${.05+rnd()*.17})`:`hsla(${hue+7} ${sat+10}% ${lit*1.55}% / ${.04+rnd()*.12})`;c.lineWidth=.6+rnd()*rnd()*5;c.beginPath();
+    for(let x=0;x<=L;x+=L/36){let y=y0+v*W+wave(x,v);if(knot){const dx=(x0+x-knot[0])/(knot[2]*3.2),dy=y-knot[1];y+=Math.sign(dy||1)*knot[2]*1.5*Math.exp(-dx*dx)*Math.exp(-Math.abs(dy)/(knot[2]*4))}x?c.lineTo(x0+x,y):c.moveTo(x0+x,y)}c.stroke()}
+  if(knot){const g=c.createRadialGradient(knot[0],knot[1],0,knot[0],knot[1],knot[2]*1.3);g.addColorStop(0,`hsla(${hue-6} 60% 9% / .85)`);g.addColorStop(1,`hsla(${hue-6} 60% 12% / 0)`);c.fillStyle=g;c.beginPath();c.ellipse(knot[0],knot[1],knot[2]*1.6,knot[2],0,0,7);c.fill()}
+  c.restore()}
 function table(){
-  const t=new THREE.CanvasTexture(canvas(1024,1024,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(8,3,2,.96)');g.addColorStop(.42,'rgba(10,4,3,.92)');g.addColorStop(.5,'rgba(44,18,10,.72)');g.addColorStop(.72,'rgba(74,32,16,.42)');g.addColorStop(1,'rgba(74,32,16,0)');c.fillStyle=g;c.fillRect(0,0,w,w)}));t.colorSpace=THREE.SRGBColorSpace;
-  const m=shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.75),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));m.rotation.x=-Math.PI/2;m.position.y=-.1735;m.renderOrder=-1;scene.add(m)}
+  let s=77;const rnd=()=>(s=s*16807%2147483647)/2147483647,V=p=>p.map(q=>new THREE.Vector2(...q)),tex=(w,h,f)=>{const t=new THREE.CanvasTexture(canvas(w,h,f));t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
+  wood=new THREE.Group();wood.position.y=TOP;scene.add(wood);
+  // top: boards inside a dark inlay and a solid rim, seen from above
+  const S=2048,top=tex(S,S,c=>{const r=S/2;c.fillStyle='#2a1209';c.fillRect(0,0,S,S);const N=9,W=S/N;for(let i=0;i<N;i++){grain(c,S,S,0,i*W,S,W,19+rnd()*7,52+rnd()*10,24+rnd()*9,rnd,210);c.fillStyle='rgba(18,6,2,.75)';c.fillRect(0,i*W-1.5,S,3)}
+    c.save();c.beginPath();c.rect(0,0,S,S);c.moveTo(r+r*.865,r);c.arc(r,r,r*.865,0,Math.PI*2);c.clip('evenodd');c.fillStyle='hsl(18 56% 21%)';c.fillRect(0,0,S,S);for(let i=0;i<150;i++){const q=r*(.862+rnd()*.14);c.strokeStyle=rnd()<.65?`rgba(24,8,3,${.08+rnd()*.2})`:`rgba(190,110,58,${.05+rnd()*.1})`;c.lineWidth=.7+rnd()*4;c.beginPath();const a=rnd()*7;c.arc(r+rnd()*5,r+rnd()*5,q,a,a+1.5+rnd()*4);c.stroke()}c.restore();
+    for(const[q,l,k]of[[.865,11,'#1b0a04'],[.853,5,'#c08a45'],[.843,4,'#1b0a04']]){c.strokeStyle=k;c.lineWidth=l;c.beginPath();c.arc(r,r,r*q,0,7);c.stroke()}});
+  const side=tex(256,1024,c=>{c.translate(0,1024);c.rotate(-Math.PI/2);grain(c,1024,256,0,0,1024,256,18,54,22,rnd,170)});side.wrapS=side.wrapT=THREE.RepeatWrapping;
+  const mTop=new THREE.MeshPhysicalMaterial({map:top,specularIntensity:.4,roughness:.46,clearcoat:.3,clearcoatRoughness:.22,envMapIntensity:.8}),mSide=new THREE.MeshPhysicalMaterial({map:side,roughness:.42,clearcoat:.6,clearcoatRoughness:.2,envMapIntensity:.85});
+  const disc=new THREE.CircleGeometry(TR-.022,128);const uv=disc.attributes.uv,ps=disc.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,ps.getX(i)/TR*.5+.5,ps.getY(i)/TR*.5+.5);
+  const d=new THREE.Mesh(disc,mTop);d.rotation.set(-Math.PI/2,0,FACE+.35);wood.add(d);
+  const turn=(pts,seg,ru,m=mSide)=>{const g=new THREE.LatheGeometry(V(pts),seg),u=g.attributes.uv;for(let i=0;i<u.count;i++)u.setX(i,u.getX(i)*ru);return new THREE.Mesh(g,m)};
+  const flip=p=>[...p].reverse();
+  wood.add(turn(flip([[TR-.022,0],[TR-.008,-.004],[TR,-.014],[TR+.002,-.026],[TR-.006,-.038],[TR-.022,-.043],[TR-.026,-.050],[TR-.040,-.066],[TR-.075,-.074],[.2,-.074]]),128,14));
+  // apron with a small bead
+  wood.add(turn(flip([[1.02,-.074],[1.02,-.205],[1.028,-.212],[1.028,-.224],[1.016,-.232],[.985,-.232],[.985,-.074]]),96,12));
+  // four turned legs on small ball feet
+  const leg=[[.001,-.074],[.066,-.074],[.066,-.285],[.050,-.30],[.044,-.315],[.060,-.335],[.062,-.352],[.046,-.372],[.036,-.395],[.040,-.43],[.060,-.52],[.071,-.61],[.066,-.72],[.050,-.90],[.038,-1.10],[.034,-1.17],[.050,-1.185],[.052,-1.205],[.036,-1.222],[.034,-1.24],[.058,-1.26],[.060,-1.40],[.040,-1.42],[.034,-1.46],[.030,-1.54],[.034,-1.575],[.052,-1.60],[.060,-1.645],[.050,-1.695],[.032,-1.72],[.001,-1.72]];
+  const smooth=new THREE.CatmullRomCurve3(leg.map(p=>new THREE.Vector3(p[0],p[1],0)),false,'centripetal').getPoints(150).map(p=>[Math.max(.001,p.x),p.y]);
+  const lg=new THREE.LatheGeometry(V(flip(smooth)),32),legs=new THREE.InstancedMesh(lg,mSide,4),M=new THREE.Matrix4();for(let i=0;i<4;i++){const a=FACE+Math.PI/4+i*Math.PI/2;M.makeRotationY(i*2.1).setPosition(.93*Math.sin(a),0,.93*Math.cos(a));legs.setMatrixAt(i,M)}legs.frustumCulled=false;wood.add(legs);
+  // curved cross pieces between the legs, with a turned knob where they meet
+  for(const a of[FACE+Math.PI/4,FACE-Math.PI/4]){const C=new THREE.CatmullRomCurve3([-.93,-.6,-.25,0,.25,.6,.93].map((q,i)=>new THREE.Vector3(q*Math.sin(a),-1.33+[0,.02,.10,.13,.10,.02,0][i],q*Math.cos(a)))),t=new THREE.TubeGeometry(C,60,.026,14);wood.add(new THREE.Mesh(t,mSide))}
+  const kn=turn(flip([[.001,-1.02],[.018,-1.03],[.026,-1.05],[.018,-1.075],[.03,-1.09],[.062,-1.12],[.074,-1.17],[.066,-1.225],[.03,-1.25],[.001,-1.255]]),32,1);wood.add(kn);
+  // where the globe or the box stands, the top is in shadow
+  const soft=(sz,stops,y,o=1)=>{const t=tex(512,512,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);for(const[p,k]of stops)g.addColorStop(p,`rgba(9,3,1,${k})`);c.fillStyle=g;c.fillRect(0,0,w,w)}),m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false,opacity:o}));m.rotation.x=-Math.PI/2;m.position.y=y;return m};
+  shadow=soft(1.36,[[0,.9],[.5,.88],[.56,.62],[.68,.28],[.84,.08],[1,0]],TOP+.0012);shadow.renderOrder=-1;scene.add(shadow);
+  pool=new THREE.Mesh(new THREE.CircleGeometry(TR-.03,64),new THREE.MeshBasicMaterial({map:tex(512,512,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);for(const[p,a]of[[0,0],[.25,.10],[.31,.46],[.45,.30],[.7,.11],[1,0]])g.addColorStop(p,`rgba(150,70,24,${a})`);c.fillStyle='#000';c.fillRect(0,0,w,w);c.fillStyle=g;c.fillRect(0,0,w,w)}),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false,opacity:0}));pool.rotation.x=-Math.PI/2;pool.position.y=TOP+.002;pool.renderOrder=-1;scene.add(pool);
+  // floor boards that fade into the room
+  const fl=tex(1024,1024,(c,w)=>{const N=14,W=w/N;for(let i=0;i<N;i++){const cut=rnd()*w;for(const x of[cut-w,cut])grain(c,w,w,x,i*W,w,W,20+rnd()*5,34,11+rnd()*4,rnd,46);c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,i*W-1,w,2)}c.globalCompositeOperation='destination-in';const g=c.createRadialGradient(w/2,w/2,w*.12,w/2,w/2,w/2);g.addColorStop(0,'#fff');g.addColorStop(.45,'rgba(255,255,255,.85)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,w,w)});
+  floor=new THREE.Mesh(new THREE.PlaneGeometry(9,9),new THREE.MeshStandardMaterial({map:fl,transparent:true,depthWrite:false,roughness:.6,envMapIntensity:.7}));floor.rotation.set(-Math.PI/2,0,FACE+.9);floor.position.y=TOP-TALL;floor.renderOrder=-4;scene.add(floor);
+  woods=[[mTop,.8,.46],[mSide,.85,.42],[floor.material,.7,.6]];for(const[m]of woods)m.envMap=scene.environment;
+  const under=soft(4.2,[[0,.72],[.45,.62],[.62,.35],[.8,.12],[1,0]],TOP-TALL+.002);under.renderOrder=-3;scene.add(under);
+  for(let i=0;i<4;i++){const a=FACE+Math.PI/4+i*Math.PI/2,f=soft(.34,[[0,.9],[.3,.75],[1,0]],TOP-TALL+.004);f.position.x=.93*Math.sin(a);f.position.z=.93*Math.cos(a);f.renderOrder=-2;scene.add(f)}}
+// Further away the view sinks toward the middle of the table, so the legs come into the picture.
+function settle(){const d=cam.position.distanceTo(ctl.target);if(flyT<0&&!homing&&openT<0){const e=homeAt(),k=sm(d,e.d*1.12,e.d*1.12+(ctl.maxDistance-e.d*1.12)*.75),y=e.t.y-k*.86,dy=y-ctl.target.y;if(Math.abs(dy)>1e-4){ctl.target.y+=dy;cam.position.y+=dy;cam.lookAt(ctl.target);need=true}}
+  const n=flyT>=0?.008:Math.max(.008,d*.03);if(Math.abs(n-cam.near)>n*.05){cam.near=n;cam.updateProjectionMatrix();need=true}}
 const MID=.133;let key,lamp,shadow,bar=118;
 function homeAt(){const tv=Math.tan(15*Math.PI/180),h=innerHeight,k=wrapped?1.24:1,d=Math.max(.378*(wrapped?1.52:1)/(tv*cam.aspect),.425*k/(tv*(1-bar/h))),t=new THREE.Vector3(0,wrapped?MID+.055:MID,0);return{d,t,p:new THREE.Vector3(AX*d*.978,t.y+d*(wrapped?.30:.21),AZ*d*.978)}}
 function setView(k=1){const w=innerWidth,h=innerHeight;cam.aspect=w/h;cam.fov=fov;cam.setViewOffset(w,h,0,Math.round(Math.min(bar,h*.2)/2*k),w,h);cam.updateProjectionMatrix()}
 let homing=null;function home(){const e=homeAt();if(still){cam.position.copy(e.p);ctl.target.copy(e.t)}else homing={a:cam.position.clone(),b:ctl.target.clone(),e,t:0};setView();need=true}
 function gliding(dt){if(!homing)return;homing.t+=dt/1.5;const k=sm(homing.t,0,1);cam.position.lerpVectors(homing.a,homing.e.p,k);ctl.target.lerpVectors(homing.b,homing.e.t,k);need=true;if(homing.t>=1)homing=null}
-function size_(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;setView();const e=homeAt();ctl.maxDistance=e.d*1.5;if(!size_.touched&&flyT<0){cam.position.copy(e.p);ctl.target.copy(e.t);homing=null}for(const g of[halo,glit])g.material.uniforms.h.value=innerHeight*ren.getPixelRatio();need=true}
+function size_(){ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;setView();const e=homeAt();{const tv=Math.tan(15*Math.PI/180);ctl.maxDistance=Math.max(1.46/(tv*cam.aspect),1.5/(tv*(1-bar/innerHeight)))+.6;}if(!size_.touched&&flyT<0){cam.position.copy(e.p);ctl.target.copy(e.t);homing=null}for(const g of[halo,glit])g.material.uniforms.h.value=innerHeight*ren.getPixelRatio();need=true}
 async function start(){
   ren=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;
-  scene=new THREE.Scene();globe=new THREE.Group();scene.add(globe);cam=new THREE.PerspectiveCamera(30,1,.008,12);
+  scene=new THREE.Scene();globe=new THREE.Group();scene.add(globe);cam=new THREE.PerspectiveCamera(30,1,.008,40);
   ctl=new OrbitControls(cam,$('#c'));ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.enablePan=false;ctl.minDistance=.16;ctl.minPolarAngle=.35;ctl.maxPolarAngle=1.56;ctl.addEventListener('change',()=>need=true);ctl.addEventListener('start',()=>{size_.touched=1;homing=null});
   scene.environment=room();key=new THREE.DirectionalLight(0xffe9cc,1.6);key.position.set(AX-AZ*.8,1.3,AZ+AX*.8);scene.add(key);lamp=new THREE.PointLight(0xffa04a,0,1.2,1.6);lamp.position.set(AX*.10,.12,AZ*.10);globe.add(lamp);
   await Promise.all([model(),document.fonts.load('200px "Great Vibes"','To Yulia, with love')]);
@@ -322,9 +366,9 @@ async function start(){
   let last=performance.now(),slow=0;const loop=n=>{requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);
     const idle=!(moving||shakeT>=0||openT>=0||flyT>=0||homing);if(idle&&(dark>.02||play)&&windT<0&&n-last<30)return;last=n;if(window.hold)return;
     if(dt>.034&&!idle){if(++slow>45&&ren.getPixelRatio()>1.01){ren.setPixelRatio(Math.max(1,ren.getPixelRatio()-.5));size2();slow=0}}else if(slow)slow--;
-    tick(dt);if(flyT<0)ctl.update();if(need){need=false;ren.render(scene,cam)}};requestAnimationFrame(loop);
+    tick(dt);if(flyT<0)ctl.update();settle();if(need){need=false;ren.render(scene,cam)}};requestAnimationFrame(loop);
   const size2=()=>{ren.setSize(innerWidth,innerHeight,false);for(const g of[halo,glit])g.material.uniforms.h.value=innerHeight*ren.getPixelRatio()};
-  window.ready3=true;window.dbg={state:()=>({t:T-t0,om}),vel,scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0)ctl.update();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
+  window.ready3=true;window.dbg={state:()=>({t:T-t0,om}),vel,scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0)ctl.update();settle();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
 }
 // The loading screen goes away only after the gift has really been drawn: the picture is finished on the
 // graphics chip and two more frames have passed.
