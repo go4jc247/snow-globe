@@ -3,7 +3,7 @@
 const FILES = [
   "./",
   "app.js?7517ba9411",
-  "pwa.js?ab1b30cd10",
+  "pwa.js?675e936954",
   "great-vibes.woff2?1aa4e208cd",
   "scene.json?e45a5b2e3f",
   "scene.bin?cea81b24f5",
@@ -16,7 +16,7 @@ const FILES = [
   "icons/icon-192.png",
   "icons/icon-512.png"
 ];
-const CACHE = 'snow-globe-c0b42c784a';
+const CACHE = 'snow-globe-79cc7b75c4';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

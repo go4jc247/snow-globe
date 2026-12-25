@@ -21,7 +21,7 @@ The address appears on the same page after a minute or two.
 - `src/` holds the page, the 3D scene code, the music notes and the offline worker.
 - `docs/` is the finished app. Don't edit it by hand, except for the scene files (`scene.*`, `picture*.jpg`), which are the 3D model itself.
 
-After a change, run `npm install` once and then `npm run build`.
+After a change, run `npm install` once and then `npm run build`, and push to `main`. Installed copies find the new version and reload by themselves.
 
 ## Credits
 
