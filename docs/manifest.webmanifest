@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Yulia's Snow Globe",
-  "short_name": "For Yulia",
+  "name": "Snow Globe",
+  "short_name": "Snow Globe",
   "description": "A gift to open: a gingerbread house in a 3D snow globe.",
   "start_url": "./",
   "scope": "./",

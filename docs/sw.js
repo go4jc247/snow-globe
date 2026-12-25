@@ -16,7 +16,7 @@ const FILES = [
   "icons/icon-192.png",
   "icons/icon-512.png"
 ];
-const CACHE = 'snow-globe-0202bee999';
+const CACHE = 'snow-globe-87ac68173e';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
