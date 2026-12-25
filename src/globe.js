@@ -65,6 +65,7 @@ function stand(){
   L([[.304,-.044],[.304,-.050],...curve([.304,-.050],[.300,-.095],[.318,-.128]),[.318,-.130]],red);
   L(curve([.316,-.128],[.334,-.133],[.324,-.140]),gold);
   L([[.322,-.139],...curve([.322,-.139],[.352,-.144],[.350,-.166]),[.350,-.172]],red);
+  {const b=new THREE.Mesh(new THREE.CircleGeometry(.346,96),new THREE.MeshStandardMaterial({color:0x12402a,roughness:1}));b.rotation.x=Math.PI/2;b.position.y=-.1712;globe.add(b)}   // felt under the stand, seen when it is turned over
   // little gold beads
   const nb=110,bd=new THREE.InstancedMesh(new THREE.SphereGeometry(.0042,12,8),gold,nb),M=new THREE.Matrix4();for(let i=0;i<nb;i++){const a=i/nb*Math.PI*2;M.makeTranslation(.3265*Math.sin(a),-.1475,.3265*Math.cos(a));bd.setMatrixAt(i,M)}globe.add(bd);
   // holly round the foot of the glass
@@ -89,7 +90,7 @@ function glass(){
   const cut=Math.acos((.002-CY)/R),g=new THREE.SphereGeometry(R,96,64,0,Math.PI*2,0,cut);
   const L=new THREE.Vector3(AX*.55-AZ*.62,.62,AZ*.55+AX*.62).normalize();
   const mk=(side,front)=>new THREE.ShaderMaterial({side,transparent:true,depthWrite:false,uniforms:{L:{value:L},F:{value:front},dark:U.dark},
-    vertexShader:'varying vec3 n,v,o;void main(){vec4 w=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);o=normalize(position);gl_Position=projectionMatrix*w;}',
+    vertexShader:'varying vec3 n,v,o;void main(){vec4 w=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-w.xyz);o=normalize(mat3(modelMatrix)*position);gl_Position=projectionMatrix*w;}',
     fragmentShader:`varying vec3 n,v,o;uniform vec3 L;uniform float F,dark;
     float win(vec3 r,vec3 d,vec2 s){vec3 x=normalize(cross(vec3(0,1,0),d)),y=cross(d,x);float z=dot(r,d);vec2 q=vec2(dot(r,x),dot(r,y))/max(z,.001);vec2 e=smoothstep(s,s-.035,abs(q));float b=smoothstep(.0,.028,abs(q.x))*smoothstep(.0,.028,abs(q.y));return z>0.?e.x*e.y*b:0.;}
     void main(){vec3 N=normalize(n);float c=abs(dot(N,normalize(v)));float f=pow(1.-c,3.2);
@@ -109,8 +110,12 @@ function put(i){O.position.set(p[i*3],p[i*3+1],p[i*3+2]);O.rotation.set(rot[i*3]
 function coconut(){
   const g=new THREE.BufferGeometry(),P=[],I=[],n=5;for(let i=0;i<=n;i++){const t=i/n*2-1,w=.105*(1-.55*t*t),y=.16*t*t,tw=.5*t;P.push(t*.5,y-w*Math.sin(tw),-w*Math.cos(tw),t*.5,y+w*Math.sin(tw),w*Math.cos(tw));if(i<n){const a=i*2;I.push(a,a+1,a+3,a,a+3,a+2)}}g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);
   flakes=new THREE.InstancedMesh(g,flakeMat(),NF);flakes.frustumCulled=false;const c=new THREE.Color();
-  for(let i=0;i<NF;i++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);size[i]=.0062+Math.random()*.0078;let X=x,Z=z;for(let q=0;q<8&&ground(X,Z)>.021&&Math.random()<.88;q++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random());X=r*Math.sin(a);Z=r*Math.cos(a)}p.set([X,ground(X,Z)+.0012,Z],i*3);lay(i);const k=.72+Math.random()*.28;flakes.setColorAt(i,c.setRGB(k*.985,k*.99,k));put(i)}
-  globe.add(flakes)}
+  for(let i=0;i<NF;i++){size[i]=.0062+Math.random()*.0078;const k=.72+Math.random()*.28;flakes.setColorAt(i,c.setRGB(k*.985,k*.99,k))}
+  calm();globe.add(flakes)}
+// everything lying still on the ground
+function calm(){
+  for(let i=0;i<NF;i++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);let X=x,Z=z;for(let q=0;q<8&&ground(X,Z)>.021&&Math.random()<.88;q++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random());X=r*Math.sin(a);Z=r*Math.cos(a)}p.set([X,ground(X,Z)+.0012,Z],i*3);lay(i);vel[i*3]=vel[i*3+1]=vel[i*3+2]=0;put(i)}
+  moving=0;om=0;flakes.instanceMatrix.needsUpdate=true}
 function flakeMat(){const m=new THREE.MeshBasicMaterial({side:2,toneMapped:false});m.onBeforeCompile=s=>{s.uniforms.dark=U.dark;s.uniforms.t=U.t;
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vL;uniform float t;').replace('#include <begin_vertex>',`#include <begin_vertex>
     vec3 c=instanceMatrix[3].xyz;vec3 q=c-vec3(-.018,.07,.041);float d=length(q*vec3(1.,.8,1.));vec3 v3=(modelMatrix*vec4(c,1.)).xyz;transformed*=smoothstep(.025,.085,distance(v3,cameraPosition));float ph=fract(sin(dot(c,vec3(91.7,37.1,53.3)))*4371.);
@@ -132,18 +137,29 @@ function toss(){
     aim[k]=x;aim[k+1]=y+CY;aim[k+2]=z;sink[i]=.007+.024*Math.random()**1.8;late[i]=1.5+7*Math.random()**1.3;ride[i]=.72+.46*Math.random();rest[i]=.257*Math.sqrt(Math.random());grip[i]=.012+.03*Math.random();stray[i]=(Math.random()-.5)*3.4;
     if(!on[i]){on[i]=1;for(let a=0;a<3;a++)spin[k+a]=(Math.random()-.5)*9}vel[k]+=(Math.random()-.5)*.3;vel[k+1]+=.1+Math.random()*.3;vel[k+2]+=(Math.random()-.5)*.3}
   moving=NF}
-function step(dt){
-  T+=dt;moving=0;const t=T-t0,up=Math.min(1,t/.8);om=swirl*(spin0+(2.5-spin0)*up)*Math.exp(-Math.max(0,t-1)/13);ang+=om*dt;
-  const ca=Math.cos(ang),sa=Math.sin(ang),e=(.09*Math.exp(-t/4)+.06*Math.exp(-t/18))*up,roll=.030*Math.exp(-t/16)*up,drag=1-Math.exp(-dt*5),even=.24*Math.min(1,t/14),calm=t>50;
+// Before the water is mixed: the globe is being turned over, and the coconut slides and tumbles toward whatever is down.
+const DOWN=new THREE.Vector3(0,-1,0),SLOSH=new THREE.Vector3();let tip=0,pour=false;
+function tumble(dt){T+=dt;const drag=1-Math.exp(-dt*4.5),m=R-.008,W=EDDY.map(q=>q.w*3*T+q.p);moving=0;
+  for(let i=0;i<NF;i++){const k=i*3,h=i*.618034%1;if(!on[i]){if(DOWN.y<-.72+h*.9)continue;on[i]=1;for(let a=0;a<3;a++)spin[k+a]=(Math.random()-.5)*9}   // each piece lets go at its own angle
+    moving++;const x=p[k],y=p[k+1],z=p[k+2],f=.16+.30*(i*.754877%1);let ax=0,ay=0,az=0;for(let j=0;j<5;j++){const d=EDDY[j],q=Math.sin(d.k[0]*x+d.k[1]*y+d.k[2]*z+W[j]+h*3);ax+=d.a[0]*q;ay+=d.a[1]*q;az+=d.a[2]*q}
+    const e=.05+.10*tip;vel[k]+=(DOWN.x*f+ax*e+SLOSH.x-vel[k])*drag;vel[k+1]+=(DOWN.y*f+ay*e+SLOSH.y-vel[k+1])*drag;vel[k+2]+=(DOWN.z*f+az*e+SLOSH.z-vel[k+2])*drag;
+    let nx=x+vel[k]*dt,ny=y+vel[k+1]*dt,nz=z+vel[k+2]*dt;const g=ground(nx,nz);if(ny<g+.0013){if(g-y>.006){nx=x;nz=z;ny=Math.max(y,ground(x,z)+.0013)}else ny=g+.0013}
+    const lim=m-.022*h*h,dy=ny-CY,d=Math.hypot(nx,dy,nz);if(d>lim){const c=lim/d;nx*=c;nz*=c;ny=CY+dy*c}
+    p[k]=nx;p[k+1]=ny;p[k+2]=nz;for(let a=0;a<3;a++)rot[k+a]+=spin[k+a]*dt*(.2+Math.min(1,Math.hypot(vel[k],vel[k+1],vel[k+2])*4));put(i)}
+  flakes.instanceMatrix.needsUpdate=true}
+function step(dt){if(pour){tumble(dt);return}
+  T+=dt;moving=0;const t=T-t0,up=Math.min(1,t/.8);om=swirl*(spin0+(2.5-spin0)*up)*Math.exp(-Math.max(0,t-1)/11);ang+=om*dt;
+  const ca=Math.cos(ang),sa=Math.sin(ang),e=(.09*Math.exp(-t/4)+.06*Math.exp(-t/18))*up,roll=.030*Math.exp(-t/16)*up,drag=1-Math.exp(-dt*5),even=.24*Math.min(1,t/11),slow=1-Math.min(1,Math.abs(om)/2.3),heavy=.72+1.5*slow*slow,late_=t>44;
   const W=EDDY.map(q=>q.w*T+q.p);
   for(let i=0;i<NF;i++){if(!on[i])continue;const k=i*3,x=p[k],y=p[k+1],z=p[k+2],dy=y-CY,g0=ground(x,z),r=Math.hypot(x,z)+1e-5,q=(r*r+dy*dy)/(R*R);
     const low=Math.min(1,Math.max(.12,(y-g0)/.03)),w=om*ride[i]*(1-.75*q*q*q)*low;       // water drags along the glass and the ground
     const ex=x*ca-z*sa,ez=x*sa+z*ca;let ax=0,ay=0,az=0;                                    // the eddies travel round with the water
     for(let j=0;j<5;j++){const d=EDDY[j],s=Math.sin(d.k[0]*ex+d.k[1]*y+d.k[2]*ez+W[j]+stray[i]);ax+=d.a[0]*s;ay+=d.a[1]*s;az+=d.a[2]*s}
     const out=roll*1.3*dy/R*(r/R)*low+(rest[i]-r)*even;
-    let wx=(ax*ca+az*sa)*e*low+x/r*out,wz=(-ax*sa+az*ca)*e*low+z/r*out,wy=ay*e*low+roll*(1-2.3*r*r/(R*R))*low-sink[i]*(calm?2.5:1);
+    let wx=(ax*ca+az*sa)*e*low+x/r*out,wz=(-ax*sa+az*ca)*e*low+z/r*out,wy=ay*e*low+roll*(1-2.3*r*r/(R*R))*low-sink[i]*heavy;
     if(dy>0&&q>.3){const f=(wx*x+wy*dy+wz*z)/(q*R*R)*Math.min(1,(q-.3)*2);if(f>0){wx-=f*x;wy-=f*dy;wz-=f*z}}                // currents bend along the glass instead of pinning flakes to it
     const hold=Math.min(1,Math.max(0,1-(t-late[i])/1.6));if(hold>0){const h=hold*up,tx=aim[k]*ca+aim[k+2]*sa,tz=-aim[k]*sa+aim[k+2]*ca;wx+=((tx-x)*2.8-wx)*h;wy+=((aim[k+1]-y)*2.8+ay*e-wy)*h;wz+=((tz-z)*2.8-wz)*h}
+    wx+=(DOWN.x*sink[i]*4)*tip;wy+=(DOWN.y+1)*sink[i]*4*tip;wz+=(DOWN.z*sink[i]*4)*tip;                 // while it is held over, down is another way
     vel[k]+=(wx-vel[k])*drag;vel[k+1]+=(wy-vel[k+1])*drag;vel[k+2]+=(wz-vel[k+2])*drag;
     const turn=(w+(om-w)*Math.min(1,hold*up))*dt,ct=1-turn*turn/2,vx=vel[k]*ct+vel[k+2]*turn;vel[k+2]=vel[k+2]*ct-vel[k]*turn;vel[k]=vx;   // turning with the water is a pure circle, so nothing gets flung to the glass
     let nx=x*ct+z*turn+vel[k]*dt,ny=y+vel[k+1]*dt,nz=z*ct-x*turn+vel[k+2]*dt;
@@ -154,19 +170,29 @@ function step(dt){
       else if(g-y>.006){                                                                     // met a wall: slip along it
         if(y>=ground(nx,z)){nz=z;vel[k+2]*=.4}else if(y>=ground(x,nz)){nx=x;vel[k]*=.4}else{nx=x;nz=z;vel[k]*=.3;vel[k+2]*=.3}
         g=ground(nx,nz);ny=Math.max(ny,g+.0013);if(hold>0||sp>.05)vel[k+1]=Math.max(vel[k+1],.05)}
-      else if(hold>0||sp>grip[i]&&!calm){ny=g+.0014;if(hold<=0)vel[k+1]=sp*.35*Math.sin(i+T*3)}  // the current still sweeps it along the ground
+      else if(hold>0||sp>grip[i]&&!late_){ny=g+.0014;if(hold<=0)vel[k+1]=sp*.35*Math.sin(i+T*3)}  // the current still sweeps it along the ground
       else{let slid=false;if(g>.02&&i*.618%1<.86){let bx=0,bz=0,bg=g-.003;for(let c=0;c<8;c++){const a=c*.7854+i,X=nx+.011*Math.sin(a),Z=nz+.011*Math.cos(a),h=ground(X,Z);if(h<bg&&X*X+Z*Z<.065){bg=h;bx=X-nx;bz=Z-nz}}if(bx||bz){const f=Math.min(1,dt*9);nx+=bx*f;nz+=bz*f;slid=true}}   // slide off candy and roof
-        g=ground(nx,nz);ny=g+.0014;if(!slid||t>58){lay(i);ny=g+.0012;vel[k]=vel[k+1]=vel[k+2]=0}}}
-    if(t>62&&on[i]&&ny-ground(nx,nz)<.02){lay(i);ny=ground(nx,nz)+.0012;vel[k]=vel[k+1]=vel[k+2]=0}
+        g=ground(nx,nz);ny=g+.0014;if(!slid||t>45){lay(i);ny=g+.0012;vel[k]=vel[k+1]=vel[k+2]=0}}}
+    if(t>46&&on[i]&&ny-ground(nx,nz)<.02){lay(i);ny=ground(nx,nz)+.0012;vel[k]=vel[k+1]=vel[k+2]=0}
     p[k]=nx;p[k+1]=ny;p[k+2]=nz;if(on[i]){moving++;const f=.12+Math.min(1,Math.hypot(vel[k],vel[k+1],vel[k+2])*4);for(let a=0;a<3;a++)rot[k+a]+=spin[k+a]*dt*f}put(i)}
   flakes.instanceMatrix.needsUpdate=true}
 
 // ---------- shake
-let shakeT=-1,again=0;
-function shake(){audio();SND.shake();toss();shakeT=still?-1:0;again=0;$('#hint').classList.add('gone');need=true}
-function wobble(dt){if(shakeT<0)return;shakeT+=dt;const L=1.25,k=shakeT/L;if(k>=1){shakeT=-1;globe.position.set(0,0,0);globe.rotation.set(0,0,0);return}
-  const e=Math.sin(Math.PI*Math.min(k*1.0,1))**.7,w=shakeT*30;const s=Math.sin(w)*e;globe.position.set(AZ*s*.034,Math.abs(Math.sin(w*.5))*e*.03+e*.012,-AX*s*.034);globe.rotation.set(AX*-s*.10,Math.sin(w*.6)*e*.05,AZ*-s*.10);
-  if(k>.35&&!again){again=1;for(let i=0;i<NF;i++){const q=i*3;vel[q+1]+=(Math.random()-.4)*.3;vel[q]+=(Math.random()-.5)*.3;vel[q+2]+=(Math.random()-.5)*.3}}}
+// Someone picks the globe up off the table, turns it upside down, gives it a good shake and sets it back.
+let shakeT=-1,lifted=0,held=null;const SET=4.75,HOLD=new THREE.Vector3(0,.13,0);
+function shake(){if(shakeT>=0)return;audio();hint('');need=true;if(still||flyT>=0){SND.stir();toss();return}   // from inside the globe, only the water is stirred
+  SND.shake();homing=null;shakeT=0;pour=true;ctl.enabled=false;const v=cam.position.clone().sub(ctl.target),h=homeAt();const f=Math.hypot(v.x,v.z)||1;
+  held={t:ctl.target.clone(),v,d:v.length(),far:Math.max(v.length(),h.d*1.34),ax:new THREE.Vector3(v.x/f,0,v.z/f),px:new THREE.Vector3(),pv:new THREE.Vector3()};held.side=new THREE.Vector3(held.ax.z,0,-held.ax.x)}
+function setDown(){if(shakeT<0)return;shakeT=-1;lifted=tip=0;pour=false;DOWN.set(0,-1,0);SLOSH.set(0,0,0);globe.position.set(0,0,0);globe.quaternion.identity();cam.position.copy(held.t).add(held.v);ctl.target.copy(held.t);cam.lookAt(held.t);ctl.enabled=flyT<0;need=true}
+const Q1=new THREE.Quaternion(),Q2=new THREE.Quaternion(),V1=new THREE.Vector3();
+function carry(dt){if(shakeT<0)return;const was=shakeT;shakeT+=dt;const t=shakeT;need=true;if(t>=SET+.2){setDown();return}
+  const up=sm(t,.05,.85)*(1-sm(t,3.75,SET)),over=sm(t,.55,1.55)*(1-sm(t,2.95,3.95)),e=sm(t,1.35,1.6)*(1-sm(t,2.75,3.05)),w=t*20.5,s=Math.sin(w)*e,c=Math.sin(w*2+.6)*e;lifted=up;tip=over;
+  Q1.setFromAxisAngle(held.ax,-Math.PI*over+s*.20+Math.sin(t*5)*.035*up);Q2.setFromAxisAngle(held.side,(.20*Math.sin(Math.PI*over)+.10*c)*up);globe.quaternion.copy(Q2).multiply(Q1);
+  const b=t>SET?.004*Math.sin((t-SET)/.2*Math.PI):0;globe.position.copy(HOLD).applyQuaternion(globe.quaternion).negate().add(HOLD);globe.position.y+=.40*up+.045*c+b;globe.position.addScaledVector(held.side,.085*s);
+  DOWN.set(0,-1,0).applyQuaternion(Q1.copy(globe.quaternion).invert());
+  V1.copy(held.pv);held.pv.copy(globe.position).sub(held.px).divideScalar(Math.max(dt,.001));held.px.copy(globe.position);SLOSH.copy(held.pv).multiplyScalar(-.32*e).applyQuaternion(Q1);
+  if(was<2.05&&t>=2.05){pour=false;toss()}
+  const k=sm(t,0,.9)*(1-sm(t,3.7,SET+.15)),d=held.d+(held.far-held.d)*k;ctl.target.copy(held.t);ctl.target.y+=(MID+.27-held.t.y)*k;cam.position.copy(held.v).multiplyScalar(d/held.d).add(ctl.target);cam.lookAt(ctl.target)}
 
 // ---------- glow and shimmer, seen when the lights are low
 let halo,glit;
@@ -177,9 +203,9 @@ function glows(){
   halo=mk(P,C,S,'v=pow(max(1.-r,0.),2.2);','a=dark*(.85+.15*sin(t*1.3+ph*30.));w.z+=.012;');
   const Q=[],D=[],E=[];for(let i=0;i<900;i++){const a=Math.random()*6.283,r=.257*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);Q.push(x,ground(x,z)+.0018,z);const k=Math.random();D.push(...(k<.25?[1,.82,.55]:k<.4?[.7,1,.95]:[.85,.93,1]));E.push(.006+Math.random()*.010)}
   glit=mk(Q,D,E,'v=pow(max(1.-r,0.),3.)+.75*max(0.,1.-abs(q.x)*14.)*pow(max(1.-abs(q.y),0.),2.)+.75*max(0.,1.-abs(q.y)*14.)*pow(max(1.-abs(q.x),0.),2.);','a=(.10+.90*dark)*pow(max(sin(t*(.7+ph*1.5)+ph*80.),0.),9.);w.z+=.002;')}
-function lights(dt){const k=still?1:Math.min(1,dt*2.4);if(Math.abs(darkTo-dark)>.002){dark+=(darkTo-dark)*k;need=true}else dark=darkTo;U.dark.value=dark;scene.environmentIntensity=1-.86*dark;key.intensity=1.6*(1-.93*dark);lamp.intensity=.11*dark;shadow.material.opacity=1-.25*dark;
+function lights(dt){const k=still?1:Math.min(1,dt*2.4);if(Math.abs(darkTo-dark)>.002){dark+=(darkTo-dark)*k;need=true}else dark=darkTo;U.dark.value=dark;scene.environmentIntensity=1-.86*dark;key.intensity=1.6*(1-.93*dark);lamp.intensity=.11*dark;shadow.material.opacity=(1-.25*dark)*(1-.72*lifted);shadow.scale.setScalar(1+.35*lifted);
   // in the dark the wood turns softer and catches the warm light coming out of the globe
-  for(const[m,e,r]of woods){m.envMapIntensity=e*(1-.62*dark);m.roughness=r+(.9-r)*dark;if(m.clearcoat)m.clearcoat=.3-.27*dark}pool.material.opacity=.9*dark*(wrapped?0:1)}
+  for(const[m,e,r]of woods){m.envMapIntensity=e*(1-.62*dark);m.roughness=r+(.9-r)*dark;if(m.clearcoat)m.clearcoat=.3-.27*dark}pool.material.opacity=.9*dark*(wrapped?0:1)*(1-.45*lifted)}
 function dim(v){darkTo=v?1:0;document.body.classList.toggle('dark',!!v);$('#dim').textContent=v?'Lights on':'Dim the lights';$('#dim').setAttribute('aria-pressed',!!v);need=true}
 
 // ---------- the gift box
@@ -217,11 +243,10 @@ let glow;
 function burst(){const t=new THREE.CanvasTexture(canvas(256,256,(c,w)=>{const g=c.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(255,236,190,1)');g.addColorStop(.3,'rgba(255,205,120,.55)');g.addColorStop(1,'rgba(255,180,80,0)');c.fillStyle=g;c.fillRect(0,0,w,w)}));glow=new THREE.Sprite(new THREE.SpriteMaterial({map:t,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,opacity:0,toneMapped:false}));glow.scale.setScalar(1.35);glow.position.y=.2;glow.renderOrder=20;scene.add(glow);glow.visible=false}
 const ui=s=>{document.body.dataset.stage=['wrapped','opening','open'][s];for(const[id,on]of[['open',s===0],['dim',s===2],['go',s===2],['fly',s===2],['wrap',s===2]])$('#'+id).hidden=!on};
 function hint(t){const h=$('#hint');h.textContent=t;h.classList.toggle('gone',!t)}
-function unwrap(){if(!wrapped||openT>=0)return;ui(1);hint('');audio();SND.unwrap();openT=0;puffed=false;need=true;if(still)openT=4.2}
-let puffed=false;
-function opening(dt){if(openT<0)return;openT+=dt;pose(openT);need=true;if(openT>2.0&&!puffed){puffed=true;toss()}
-  if(openT>4.35){openT=-1;wrapped=false;box.visible=false;ui(2);hint('Drag to turn it. Wind the gold key for music')}}
-function rewrap(){stopFly();stopMusic();audio();SND.wrap();dim(false);wrapped=true;box.visible=true;pose(0);globe.visible=false;ui(0);hint('Something is waiting inside');home();need=true}
+function unwrap(){if(!wrapped||openT>=0)return;ui(1);hint('');audio();SND.unwrap();openT=0;need=true;if(still)openT=4.2}
+function opening(dt){if(openT<0)return;openT+=dt;pose(openT);need=true;
+  if(openT>4.35){openT=-1;wrapped=false;box.visible=false;ui(2);hint('Shake it, turn it, or wind the gold key')}}
+function rewrap(){setDown();calm();stopFly();stopMusic();audio();SND.wrap();dim(false);wrapped=true;box.visible=true;pose(0);globe.visible=false;ui(0);hint('Something is waiting inside');home();need=true}
 
 // ---------- sound: every tone and noise is made here, nothing is a recording
 let AC,out,wet,nz,tin={},SR;
@@ -252,9 +277,12 @@ const SND={
     crinkle(t+1.9,.95,40,.20);for(let i=0;i<4;i++){hiss(t+2.2+i*.07,.5,{f:1300,f2:420,q:.8,v:.13,a:.3});thud(t+2.72+i*.07,rnd(85,115),.50,.2);thud(t+2.95+i*.07,rnd(95,125),.16,.12)}}, // walls land
   wrap(){if(!AC)return;const t=AC.currentTime+.02;crinkle(t,.6,34,.22);hiss(t,.4,{f:3500,f2:900,q:1.2,v:.14,a:.1});thud(t+.38,120,.45,.18);crinkle(t+.5,.4,10,.12)},
   shake(){if(!AC)return;const t=AC.currentTime+.01;
-    for(let i=0;i<11;i++){const x=t+i*.105,e=Math.sin(Math.PI*Math.min(1,(i+1)/12));hiss(x,.15,{f:rnd(2600,3400),f2:rnd(5200,6800),q:.8,v:.60*e,a:.05,to:.3});
-      for(let k=0;k<7;k++){const y=x+Math.random()*.1;pingGlass(y,.10*e*Math.random())}}                         // coconut against the glass
-    hiss(t+1.0,7,{f:6200,f2:3200,q:.6,v:.12,a:.3,to:.5});for(let i=0;i<26;i++)pingGlass(t+1.1+Math.random()**1.6*4,.012*Math.random())},
+    thud(t+.06,170,.22,.1);hiss(t+.1,.5,{f:700,f2:1500,q:.7,v:.07,a:.2});hiss(t+.75,1.0,{f:1500,f2:4200,q:.7,v:.20,a:.45,to:.4});            // up off the table, and over
+    for(let i=0;i<10;i++){const x=t+1.38+i*.153,e=Math.sin(Math.PI*Math.min(1,(i+1)/11));hiss(x,.18,{f:rnd(2400,3200),f2:rnd(5200,6800),q:.8,v:.60*e,a:.06,to:.3});for(let k=0;k<8;k++)pingGlass(x+Math.random()*.15,.10*e*Math.random())}
+    hiss(t+2.95,1.0,{f:3600,f2:1300,q:.7,v:.14,a:.3,to:.4});thud(t+SET,95,.62,.24);thud(t+SET+.13,120,.2,.12);                             // back upright, and down on the wood
+    this.swirl(t+3)},
+  stir(){if(!AC)return;const t=AC.currentTime+.01;hiss(t,.9,{f:1800,f2:4800,q:.8,v:.3,a:.3,to:.4});this.swirl(t+.6)},
+  swirl(t){hiss(t,9,{f:6200,f2:3000,q:.6,v:.12,a:.5,to:.5});for(let i=0;i<30;i++)pingGlass(t+Math.random()**1.6*7,.022*Math.random())},
   click(t,v=.2){hiss(t,.018,{f:rnd(2900,3500),q:5,v:v*2.2,a:.001});thud(t+.001,520,v*.35,.03)}};
 function pingGlass(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=rnd(3800,8200);g.gain.setValueAtTime(Math.max(v,.0003),t);g.gain.exponentialRampToValueAtTime(.0002,t+.05);o.connect(g);g.connect(out);o.start(t);o.stop(t+.06)}
 
@@ -288,7 +316,7 @@ document.addEventListener('visibilitychange',()=>{if(!AC)return;if(document.hidd
 // ---------- the flight: one long, wide sweep round the globe, in through the glass, round the house, over the roof and out again
 const ROUTE=[ // seconds, share of the turning done, distance from the middle, height, height looked at, how far ahead it looks, 1 = inside
   [0,0,0,0,0,0,0],[5,.13,.74,.32,.12,0,.25],[9,.25,.36,.25,.10,.03,.8],[12.5,.35,.232,.175,.075,.07,1],[17,.475,.226,.105,.065,.09,1],[21.5,.60,.222,.085,.07,.09,1],[26,.72,.238,.160,.085,.07,1],[30,.82,.228,.245,.080,.05,1],[33.5,.90,.238,.250,.085,.03,1],[37.5,.96,.40,.245,.115,0,.75],[43,1,0,0,0,0,0]];
-let flyT=-1,FP,fov=30,flown=false;const FN=430;
+let flyT=-1,FP,fov=30;const FN=430;
 function route(){const e=homeAt(),a=cam.position,b=ctl.target,th0=Math.atan2(a.x,a.z),r0=Math.hypot(a.x,a.z),TT=Math.PI*2;let th1=Math.atan2(e.p.x,e.p.z);while(th1<th0+TT*1.6)th1+=TT;
   const K=ROUTE.map(k=>[...k]),n=K.length-1;K[0]=[0,0,r0,a.y,b.y,0,0];K[n]=[K[n][0],1,Math.hypot(e.p.x,e.p.z),e.p.y,e.t.y,0,0];const E=K[n][0],S=Array.from({length:7},()=>new Float32Array(FN+1));
   const slope=(i,c)=>i===0||i===n?0:(()=>{const h0=K[i][0]-K[i-1][0],h1=K[i+1][0]-K[i][0],d0=(K[i][c]-K[i-1][c])/h0,d1=(K[i+1][c]-K[i][c])/h1;return d0*d1<=0?0:(h0+h1)*3/((2*h1+h0)/d0+(h1+2*h0)/d1)})();   // smooth, never overshoots
@@ -297,9 +325,9 @@ function route(){const e=homeAt(),a=cam.position,b=ctl.target,th0=Math.atan2(a.x
   // stay clear of everything below
   const Y=S[3];for(let i=0;i<=FN;i++){const th=th0+(th1-th0)*S[1][i],r=S[2][i];if(r<.262){let g=0;for(let q=0;q<9;q++){const w=q?.03:0;g=Math.max(g,ground(r*Math.sin(th)+w*Math.sin(q*.785),r*Math.cos(th)+w*Math.cos(q*.785)))}Y[i]=Math.max(Y[i],g+.028)}}blur(Y,7);
   const bx=b.x,bz=b.z;FP={E,P:[],L:[],I:S[6]};for(let i=0;i<=FN;i++){const th=th0+(th1-th0)*S[1][i],r=S[2][i];FP.P.push(new THREE.Vector3(r*Math.sin(th),Y[i],r*Math.cos(th)));const f=Math.max(0,1-i/40);FP.L.push(new THREE.Vector3(Math.cos(th)*S[5][i]+bx*f,S[4][i],-Math.sin(th)*S[5][i]+bz*f))}}
-function fly(){if(flyT>=0){stopFly();return}homing=null;size_.touched=0;route();$('#wrap').hidden=true;flyT=0;label();flown=false;ctl.enabled=false;hint('');$('#fly').textContent='Stop flying';$('#fly').setAttribute('aria-pressed',true)}
+function fly(){if(flyT>=0){stopFly();return}setDown();homing=null;size_.touched=0;route();$('#wrap').hidden=true;flyT=0;label();ctl.enabled=false;hint('');$('#fly').textContent='Stop flying';$('#fly').setAttribute('aria-pressed',true)}
 function stopFly(){if(flyT<0)return;flyT=-1;$('#wrap').hidden=false;label();ctl.enabled=true;$('#fly').textContent='Fly around';$('#fly').setAttribute('aria-pressed',false);fov=30;home();need=true}
-function flying(dt){if(flyT<0)return;flyT+=dt;if(flyT>=FP.E){stopFly();return}need=true;if(!flown&&flyT>7.5){flown=true;toss()}
+function flying(dt){if(flyT<0)return;flyT+=dt;if(flyT>=FP.E){stopFly();return}need=true;
   const x=flyT/FP.E*FN,i=Math.min(FN-1,x|0),k=x-i;cam.position.lerpVectors(FP.P[i],FP.P[i+1],k);ctl.target.lerpVectors(FP.L[i],FP.L[i+1],k);const I=FP.I[i]+(FP.I[i+1]-FP.I[i])*k;fov=30+(cam.aspect<.8?46:30)*I;setView(1-I);cam.lookAt(ctl.target)}
 // ---------- the round wood table, and the floor it stands on
 const TOP=-.1737,TR=1.3,TALL=1.72;let wood,floor,pool,woods=[];
@@ -344,7 +372,7 @@ function table(){
   const under=soft(4.2,[[0,.72],[.45,.62],[.62,.35],[.8,.12],[1,0]],TOP-TALL+.002);under.renderOrder=-3;scene.add(under);
   for(let i=0;i<4;i++){const a=FACE+Math.PI/4+i*Math.PI/2,f=soft(.34,[[0,.9],[.3,.75],[1,0]],TOP-TALL+.004);f.position.x=.93*Math.sin(a);f.position.z=.93*Math.cos(a);f.renderOrder=-2;scene.add(f)}}
 // Further away the view sinks toward the middle of the table, so the legs come into the picture.
-function settle(){const d=cam.position.distanceTo(ctl.target);if(flyT<0&&!homing&&openT<0){const e=homeAt(),k=sm(d,e.d*1.12,e.d*1.12+(ctl.maxDistance-e.d*1.12)*.75),y=e.t.y-k*.86,dy=y-ctl.target.y;if(Math.abs(dy)>1e-4){ctl.target.y+=dy;cam.position.y+=dy;cam.lookAt(ctl.target);need=true}}
+function settle(){const d=cam.position.distanceTo(ctl.target);if(flyT<0&&!homing&&openT<0&&shakeT<0){const e=homeAt(),k=sm(d,e.d*1.12,e.d*1.12+(ctl.maxDistance-e.d*1.12)*.75),y=e.t.y-k*.86,dy=y-ctl.target.y;if(Math.abs(dy)>1e-4){ctl.target.y+=dy;cam.position.y+=dy;cam.lookAt(ctl.target);need=true}}
   const n=flyT>=0?.008:Math.max(.008,d*.03);if(Math.abs(n-cam.near)>n*.05){cam.near=n;cam.updateProjectionMatrix();need=true}}
 const MID=.133;let key,lamp,shadow,bar=118;
 function homeAt(){const tv=Math.tan(15*Math.PI/180),h=innerHeight,k=wrapped?1.24:1,d=Math.max(.378*(wrapped?1.52:1)/(tv*cam.aspect),.425*k/(tv*(1-bar/h))),t=new THREE.Vector3(0,wrapped?MID+.055:MID,0);return{d,t,p:new THREE.Vector3(AX*d*.978,t.y+d*(wrapped?.30:.21),AZ*d*.978)}}
@@ -362,13 +390,13 @@ async function start(){
   globe.visible=true;ren.compile(scene,cam);ren.render(scene,cam);globe.visible=false;pose(0);globe.visible=false;
   ui(0);$('#open').onclick=unwrap;$('#go').onclick=()=>{hint('');shake()};$('#dim').onclick=()=>dim(!darkTo);$('#fly').onclick=fly;$('#wrap').onclick=rewrap;$('#music').onclick=()=>stopMusic();label();
   let dx=0,dy=0;$('#c').addEventListener('pointerdown',e=>{dx=e.clientX;dy=e.clientY});$('#c').addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-dx,e.clientY-dy)<8){if(wrapped)unwrap();else if(onKey(e.clientX,e.clientY)){hint('');music()}}});
-  const tick=dt=>{U.t.value+=dt;lights(dt);const was=wrapped;opening(dt);if(openT>1.9&&!opening.h&&was){opening.h=1;wrapped=false;home();wrapped=true}if(openT<0)opening.h=0;if(moving||shakeT>=0){step(dt);wobble(dt);need=true}flying(dt);gliding(dt);turning(dt);if(dark>.02&&!still)need=true};
+  const tick=dt=>{U.t.value+=dt;lights(dt);const was=wrapped;opening(dt);if(openT>1.9&&!opening.h&&was){opening.h=1;wrapped=false;home();wrapped=true}if(openT<0)opening.h=0;if(moving||shakeT>=0){carry(dt);step(dt);need=true}flying(dt);gliding(dt);turning(dt);if(dark>.02&&!still)need=true};
   let last=performance.now(),slow=0;const loop=n=>{requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);
     const idle=!(moving||shakeT>=0||openT>=0||flyT>=0||homing);if(idle&&(dark>.02||play)&&windT<0&&n-last<30)return;last=n;if(window.hold)return;
     if(dt>.034&&!idle){if(++slow>45&&ren.getPixelRatio()>1.01){ren.setPixelRatio(Math.max(1,ren.getPixelRatio()-.5));size2();slow=0}}else if(slow)slow--;
-    tick(dt);if(flyT<0)ctl.update();settle();if(need){need=false;ren.render(scene,cam)}};requestAnimationFrame(loop);
+    tick(dt);if(flyT<0&&shakeT<0)ctl.update();settle();if(need){need=false;ren.render(scene,cam)}};requestAnimationFrame(loop);
   const size2=()=>{ren.setSize(innerWidth,innerHeight,false);for(const g of[halo,glit])g.material.uniforms.h.value=innerHeight*ren.getPixelRatio()};
-  window.ready3=true;window.dbg={state:()=>({t:T-t0,om}),vel,scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0)ctl.update();settle();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
+  window.ready3=true;window.dbg={state:()=>({t:T-t0,om,shakeT,gy:globe.position.y}),vel,scene,cam,ctl,ren,run:(t,dt=1/40)=>{for(let a=0;a<t;a+=dt)tick(dt)},draw:()=>{if(flyT<0&&shakeT<0)ctl.update();settle();ren.render(scene,cam);return ren.info.render.triangles},moving:()=>moving,p,ground,NF,R,CY,on,key:()=>key3.hit.getWorldPosition(new THREE.Vector3()).project(cam),FP:()=>FP,snd:()=>({AC,play,windT,pace,tooth}),SND,audio,fly:()=>flyT};
 }
 // The loading screen goes away only after the gift has really been drawn: the picture is finished on the
 // graphics chip and two more frames have passed.
