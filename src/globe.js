@@ -7,7 +7,7 @@ const R=.30,CY=.14,FACE=Math.atan2(.40,-.90);   // glass radius, glass centre he
 const AX=Math.sin(FACE),AZ=Math.cos(FACE);
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
-let ren,scene,cam,ctl,globe,flakes,need=true,H,N,LT;
+const PARTS={};let ren,scene,cam,ctl,globe,flakes,need=true,H,N,LT;
 const U={dark:{value:0},t:{value:0},cam:{value:new THREE.Vector3()}};let dark=0,darkTo=0;
 
 // ---------- the house and the snow on the ground
@@ -24,7 +24,7 @@ async function model(){
     if(h.u){const u=get(h.u),U=new Float32Array(u.length);for(let i=0;i<u.length;i++)U[i]=u[i]/65535*h.us+h.ul[i%2];g.setAttribute('uv',new THREE.BufferAttribute(U,2))}
     if(h.c){const c=get(h.c),C=new Float32Array(c.length);for(let i=0;i<c.length;i++)C[i]=lin[c[i]];g.setAttribute('color',new THREE.BufferAttribute(C,3))}
     const q=get(h.n),A=new Float32Array(q.length);for(let i=0;i<q.length;i++)A[i]=q[i]/63;g.setAttribute('night',new THREE.BufferAttribute(A,4));
-    globe.add(new THREE.Mesh(g,nightly(new THREE.MeshBasicMaterial({map:h.u?tex[[0,0,1,2][h.m]]:null,vertexColors:!!h.c,side:2,toneMapped:false}))))}
+    const house=new THREE.Mesh(g,nightly(new THREE.MeshBasicMaterial({map:h.u?tex[[0,0,1,2,3][h.m]]:null,vertexColors:!!h.c,side:2,toneMapped:false})));(PARTS[h.k]??=[]).push(house);globe.add(house)}
 }
 // the light for the dark is worked out ahead of time and stored with the model: rgb = light that falls there, a = what glows by itself
 const V3=a=>`vec3(${a.map(v=>v.toFixed(5))})`,paneGL=()=>`
@@ -124,8 +124,9 @@ function coconut(){
   for(let i=0;i<NF;i++){size[i]=.0062+Math.random()*.0078;const k=.72+Math.random()*.28;flakes.setColorAt(i,c.setRGB(k*.985,k*.99,k))}
   calm();globe.add(flakes)}
 // everything lying still on the ground
+let CELL=null;const onCane=(x,z)=>{if(!CELL){CELL=new Set();for(const n of['caneX','caneY','caneZ'])for(const m of PARTS[n]??[]){const a=m.geometry.attributes.position;for(let i=0;i<a.count;i++)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)CELL.add(Math.round(a.getX(i)/.002+u)+','+Math.round(a.getZ(i)/.002+v))}}return CELL.has(Math.round(x/.002)+','+Math.round(z/.002))};
 function calm(){
-  for(let i=0;i<NF;i++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);let X=x,Z=z;for(let q=0;q<8&&ground(X,Z)>.021&&Math.random()<.88;q++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random());X=r*Math.sin(a);Z=r*Math.cos(a)}p.set([X,ground(X,Z)+.0012,Z],i*3);lay(i);vel[i*3]=vel[i*3+1]=vel[i*3+2]=0;put(i)}
+  for(let i=0;i<NF;i++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random()),x=r*Math.sin(a),z=r*Math.cos(a);let X=x,Z=z;for(let q=0;q<14&&(onCane(X,Z)||ground(X,Z)>.021&&Math.random()<.88);q++){const a=Math.random()*6.283,r=.255*Math.sqrt(Math.random());X=r*Math.sin(a);Z=r*Math.cos(a)}p.set([X,ground(X,Z)+.0012,Z],i*3);lay(i);vel[i*3]=vel[i*3+1]=vel[i*3+2]=0;put(i)}
   moving=0;om=0;flakes.instanceMatrix.needsUpdate=true}
 function flakeMat(){const m=new THREE.MeshBasicMaterial({side:2,toneMapped:false});m.onBeforeCompile=s=>{s.uniforms.dark=U.dark;s.uniforms.t=U.t;
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vL;uniform float t;').replace('#include <begin_vertex>',`#include <begin_vertex>

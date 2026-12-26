@@ -2,21 +2,22 @@
 // build.mjs fills in the file list; each address carries a fingerprint of its contents.
 const FILES = [
   "./",
-  "app.js?f70f565b04",
+  "app.js?d64b3ff4b2",
   "pwa.js?e14cac6ebd",
   "great-vibes.woff2?1aa4e208cd",
-  "scene.json?e45a5b2e3f",
-  "scene.bin?cea81b24f5",
+  "scene.json?e8d4371e8e",
+  "scene.bin?1197e08d7c",
   "picture0.jpg?f04535ea22",
   "picture1.jpg?54c19f3ef9",
   "picture2.jpg?4195c2eccc",
+  "picture3.jpg?014f7de42a",
   "manifest.webmanifest",
   "icons/icon-64.png",
   "icons/icon-180.png",
   "icons/icon-192.png",
   "icons/icon-512.png"
 ];
-const CACHE = 'snow-globe-a83f2793b3';
+const CACHE = 'snow-globe-573fb1c4ac';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
