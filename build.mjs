@@ -41,7 +41,7 @@ await writeFile('docs/manifest.webmanifest', JSON.stringify({
 const scene = {
   meta: await stamped('scene.json'),
   mesh: await stamped('scene.bin'),
-  pictures: await Promise.all([0, 1, 2, 3].map(i => stamped(`picture${i}.jpg`))),
+  pictures: await Promise.all([0, 1, 2, 3, 4, 5].map(i => stamped(`picture${i}.jpg`))),
 };
 const [app, pwa, font] = await Promise.all(['app.js', 'pwa.js', 'great-vibes.woff2'].map(stamped));
 const escapeHtml = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
