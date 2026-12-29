@@ -691,6 +691,33 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var shA = new T.Vector3().fromArray((opts.shaft || {}).a || [.026 - .242 * .192, -.088, -.038 - .97 * .192]);
       HG.add(rod(T, [shA.x, shA.y + .002, shA.z], [shA.x, shA.y - opts.drop - .002, shA.z], .0014, brassS, 12));
       [0, -opts.drop].forEach(function (dy) { var g = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .0018, 20), giltS); g.position.set(shA.x, shA.y + dy, shA.z); HG.add(g); });
+      // where the key's shaft comes in: a hole in the hall's outer wall with a flanged bronze bushing, a hanger bearing
+      // halfway along, and a right-angle gearbox where it turns down to the box, so it never just floats or passes through a wall
+      if (opts.shaft && opts.shaft.b) {
+        var shB = new T.Vector3().fromArray(opts.shaft.b), dir = shA.clone().sub(shB), len = dir.length(); dir.normalize();
+        var up = new T.Vector3(0, 1, 0), qd = new T.Quaternion().setFromUnitVectors(up, dir);
+        var bronze = std({ color: 0xb07a3a, metalness: .9, roughness: .35 }), ironS = std({ color: 0x2b2a28, metalness: .7, roughness: .5 });
+        var tW = -1; for (var k7 = 0; k7 <= 400; k7++) { var t7 = k7 / 400, q7 = shB.clone().addScaledVector(dir, t7 * len); if (Math.hypot(q7.x - L.AP.x, q7.z - L.AP.z) <= RO - .0002) { tW = t7 * len; break; } }
+        if (tW > 0) {
+          var W0 = shB.clone().addScaledVector(dir, tW);
+          var fl = new T.Mesh(new T.CylinderGeometry(.0068, .0068, .0012, 28), bronze); fl.quaternion.copy(qd); fl.position.copy(W0).addScaledVector(dir, .0006); HG.add(fl);
+          var cl = new T.Mesh(new T.CylinderGeometry(.0041, .0041, .0055, 22), bronze); cl.quaternion.copy(qd); cl.position.copy(W0).addScaledVector(dir, .0035); HG.add(cl);
+          for (var k8 = 0; k8 < 4; k8++) {   // four bolts holding the flange to the wall
+            var a8 = k8 * Math.PI / 2 + Math.PI / 4, off = new T.Vector3(Math.cos(a8) * .0052, Math.sin(a8) * .0052, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), dir));
+            var bo = new T.Mesh(new T.CylinderGeometry(.0007, .0007, .0009, 8), ironS); bo.quaternion.copy(qd); bo.position.copy(W0).add(off).addScaledVector(dir, .0014); HG.add(bo);
+          }
+          // a hanger bearing halfway between the wall and the gearbox, hung from the ceiling on a steel rod
+          var Mh = W0.clone().lerp(shA, .5);
+          var pb = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .005, 22), bronze); pb.quaternion.copy(qd); pb.position.copy(Mh); HG.add(pb);
+          var yoke = new T.Mesh(new T.BoxGeometry(.0016, .0062, .0016), ironS); yoke.position.set(Mh.x, Mh.y + .0045, Mh.z); HG.add(yoke);
+          HG.add(rod(T, [Mh.x, Mh.y + .0075, Mh.z], [Mh.x, CEIL - .0002, Mh.z], .0006, ironS, 6));
+          var cp = new T.Mesh(new T.CylinderGeometry(.0028, .0028, .0008, 16), ironS); cp.position.set(Mh.x, CEIL - .0004, Mh.z); HG.add(cp);
+        }
+        // the right-angle gearbox: a pair of bevel gears inside turns the level shaft into the upright drive rod
+        var gb = new T.Mesh(new T.BoxGeometry(.0095, .0085, .0095), bronze); gb.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(dir.x, 0, dir.z).normalize()); gb.position.set(shA.x, shA.y, shA.z); HG.add(gb);
+        var gc = new T.Mesh(new T.CylinderGeometry(.0034, .0034, .0012, 20), ironS); gc.position.set(shA.x, shA.y + .0048, shA.z); HG.add(gc);
+        HG.add(rod(T, [shA.x, shA.y + .0055, shA.z], [shA.x, CEIL - .0002, shA.z], .0006, ironS, 6));   // the gearbox is hung from the ceiling too
+      }
     }
 
 
