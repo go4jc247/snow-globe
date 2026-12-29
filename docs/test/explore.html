@@ -6528,7 +6528,8 @@ three/build/three.module.js:
   rem.onclick = function (e) { e.stopPropagation(); pan.hidden = !pan.hidden; sync(); };
   document.body.appendChild(rem); document.body.appendChild(pan);
   document.addEventListener('pointerdown', function (e) { if (!pan.hidden && !pan.contains(e.target) && e.target !== rem) pan.hidden = true; }, true);
-  setInterval(function () { var gift = shown('open'); rem.hidden = gift; if (gift) pan.hidden = true; }, 500);
+  rem.hidden = true;   // the remote waits until the globe has loaded
+  setInterval(function () { var gift = shown('open'); rem.hidden = gift || !window.ready3; if (rem.hidden) pan.hidden = true; }, 500);
 
   // ---- taps in the scene ----
   var down = null;
