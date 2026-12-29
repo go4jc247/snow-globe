@@ -1324,6 +1324,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var near = (S.mode === 'ride' || S.mode === 'deck' || S.mode === 'lid') && Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z) < .07;
       if (!near) { say(null, CRANE_ON ? 'That is the hand winding wheel. Ride the crane up beside it, or step out onto the platform near it, then tap it to wind the music box.' : 'That is the hand winding wheel. Climb the staircase and cross the bridge onto the music box, then tap it to wind it.'); return; }
       if (S.wind) return;
+      if (SPRING.wind > 0 && !SPRING.paused) { SPRING.paused = true; try { mbM.setRunning(false); } catch (e) { } MB.t0 = null; say('Paused', 'The music box stopped where it was. Tap the winding wheel again to carry on.'); return; }
+      if (SPRING.wind >= .999) { SPRING.paused = false; MB.lastB = null; try { mbM.setRunning(true); } catch (e) { } say('Playing', 'It was already fully wound, so it carries on from where it stopped.'); return; }
       var st = null; try { st = mbM.getState(); } catch (e) { }
       var w0 = SPRING.wind, w1 = Math.min(1, w0 + .25);   // a quarter of a full wind each time: one and a half turns
       S.wind = { t: 0, w0: w0, w1: w1, clicks: 0, ang0: -B.wheelSpin.rotation.z };
@@ -1341,7 +1343,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     // How far the spring is wound (1 = six turns of the key) and where the cylinder is, kept as plain numbers.
     // The model's spring and gears are only moved from them while you are in the music box room.
     var SPRING = G.SPRING = G.SPRING || { wind: 0, song: 0, beat: 0 };
-    var TURNS_PER_WIND = 42;   // the drum turns once for every 7 turns of the cylinder, and a full wind is 6 turns of the drum   // the clean explore page: the music waits until you wind it, then plays all three tunes in turn
+    var TURNS_PER_WIND = 42, LOW = .006;   // below LOW (about a quarter of a tune left) the spring is too weak to keep full speed   // the drum turns once for every 7 turns of the cylinder, and a full wind is 6 turns of the drum   // the clean explore page: the music waits until you wind it, then plays all three tunes in turn
     var TUNE = { mode: EXPLORE ? 'cycle' : 'repeat', last: null, keep: false, slide: null, xs: null };
     function mbPrep() {
       var st = mbM.getState(), ud = mbM.userData || {}, songs = ud.songs || [], song = songs[st.song] || { bpm: 110, beats: 96 };
@@ -1482,13 +1484,15 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (TUNE.slide) { slideStep(dt); return; }
       if (!MB.ok) mbPrep();
       var a = audio(), live = a && a.state === 'running' && window.__snd && window.__snd.tone;
-      if (live) { if (MB.t0 === null) { MB.t0 = a.currentTime; MB.b0 = S.beat; MB.sched = S.beat; } S.beat = MB.b0 + (a.currentTime - MB.t0) * MB.bps; }
-      else { MB.t0 = null; S.beat += dt * MB.bps; MB.sched = S.beat; }
+      var pace = SPRING.wind < LOW ? Math.max(.3, SPRING.wind / LOW) : 1, bps = MB.bps * pace;   // near the end of the wind it slows down
+      if (live) { if (MB.t0 === null) { MB.t0 = a.currentTime; MB.b0 = S.beat; MB.sched = S.beat; } else { S.beat += (a.currentTime - MB.t0) * bps; MB.t0 = a.currentTime; MB.b0 = S.beat; } }
+      else { MB.t0 = null; S.beat += dt * bps; MB.sched = S.beat; }
       var cycle = TUNE.mode === 'cycle' && MB.nSongs > 1;
       if (cycle && S.beat >= MB.endB) { S.beat = MB.endB - 1e-6; startSlide(); }
       if (!cycle) MB.endB = Math.floor(S.beat / MB.BA + 1e-9) * MB.BA + MB.BA;
       if (MB.lastB == null) MB.lastB = S.beat;
       if (S.beat > MB.lastB) { SPRING.wind = Math.max(0, SPRING.wind - (S.beat - MB.lastB) / MB.BA / TURNS_PER_WIND); MB.lastB = S.beat; }
+      SPRING.beat = ((S.beat % MB.BA) + MB.BA) % MB.BA; try { SPRING.song = mbM.getState().song; } catch (e) { }
       MB.wq = (MB.wq || 0) + dt; if (MB.wq > .25) { MB.wq = 0; try { mbM.setWind(SPRING.wind); } catch (e) { } }   // the spring and stop star follow a few times a second
       if (SPRING.wind <= 0) {   // run down: the cylinder stops wherever it is, mid-tune
         try { mbM.setWind(0); mbM.setRunning(false); } catch (e) { } MB.t0 = null;
@@ -1502,7 +1506,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (MB.P.stopStar) { var w = 0; try { w = mbM.getState().wind || 0; } catch (e) { } MB.P.stopStar.rotation.y = w * 6 * MB.rev / 7; }
       if (!live) return;
       // notes a quarter second ahead, louder and with more echo the closer you are
-      var to = S.beat + .25 * MB.bps; if (cycle) to = Math.min(to, MB.endB - 1e-6); if (to <= MB.sched) return;
+      var to = S.beat + .25 * bps; if (cycle) to = Math.min(to, MB.endB - 1e-6); if (to <= MB.sched) return;
       var c = new T.Vector3(); try { mbM.getWorldPosition(c); mbG.worldToLocal(c); } catch (e) { c.set(BC.x, -.09, BC.z); }
       var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = Math.max(0, Math.min(1, 1 - (d - .04) / .25));
       var g = .05 + .07 * near, k0 = Math.floor(MB.sched / BA), k1 = Math.floor(to / BA);
@@ -1510,7 +1514,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         var tb = MB.teeth[ti], pitch = MB.pitch[ti]; if (!tb || !tb.length || pitch == null) continue;
         for (var k = k0; k <= k1; k++) for (var j = 0; j < tb.length; j++) {
           var b = k * BA + tb[j]; if (b <= MB.sched || b > to) continue;
-          var t = MB.t0 + (b - MB.b0) / MB.bps;
+          var t = MB.t0 + (b - MB.b0) / bps;
           var tone = window.__snd.tone; tone(pitch, t, g); tone(pitch, t + .19, g * (.12 + .16 * near)); tone(pitch, t + .43, g * (.05 + .07 * near));
         }
       }
@@ -1520,7 +1524,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.inHall) return; S.inHall = true; document.body.classList.add('inhall');
       say('The music box hall', CRANE_ON ? 'Tap the floor to walk around, or tap the crane cage beside the music box to ride it.' : 'Tap the floor to walk around, or tap the grand staircase to climb up and cross the bridge onto the music box.');
       if (!EXPLORE && SPRING.wind < .02) SPRING.wind = 1;   // the basement and tour pages arrive with the box wound
-      try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0); MB = { ok: false }; unlockAudio(); } catch (e) { }
+      try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0 && !SPRING.paused); MB = { ok: false }; unlockAudio(); } catch (e) { }
       if (SPRING.wind <= 0) say('The music box hall', 'It is quiet until you wind it. Climb the stairs, cross onto the box and turn the hand winding wheel.');
     }
     function leaveHall() {
@@ -2004,9 +2008,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           B.wheelSpin.rotation.z = -(W.ang0 || 0) - e * Math.PI * 2;
           if (W.t > W.clicks * .2) { W.clicks++; snd('knob', .5); }
           SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); try { mbM.setWind(SPRING.wind); } catch (x) { }
-          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
+          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
         }
-        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0) { try { music(dt); } catch (e) { } } else if (MB) MB.t0 = null; }
+        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt); } catch (e) { } } else if (MB) MB.t0 = null; }
         if (!culled || S.inHall) B.animate(S.t, dt);
         if (cam.view && cam.view.enabled) cam.clearViewOffset();
         var fovT = Math.max(14, Math.min(90, (innerWidth < innerHeight ? 74 : 58) / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
