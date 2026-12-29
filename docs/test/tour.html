@@ -75,7 +75,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     ST_TOP: .068, ST_BOT: -.012,         // stairs run (z)
     TCEIL: -.1025, TEND: -.109,          // corridor ceiling, corridor end
     DOORTOP: -.106,
-    EYE: .042
+    EYE: .042,
+    // the hall, in feet: x across, z out from the apex, y up from the hall floor
+    HALL: { z0: 16.2, land: 11, landX: 7, landZ1: 19.7, daisZ: 26.5, daisH: 1.0, daisMaxB: 7.0, doorX0: -4.7, doorX1: -2.0, arm: [[7.0, 18.3], [22.0, 17.8], [21.5, 26.0]] },
+    TOWER: { x0: -5.6, x1: 9.6, z0: 9.0, z1: 16.2, f: { tread: .917, L0: [-5.3, -1.45, 9.6, 12.3], F1: [9.3, 12.3], L1: [6.8, 9.3, 9.3, 15.9], F2: [12.9, 15.9], L2: [-5.3, -1.45, 12.9, 15.9] } }
   };
   // Move the hatch, stairs and corridor together: turn (radians) swings the whole module round
   // the centre of the base, dx/dz then slide it (cellar units: 0.008 is about one foot).
@@ -442,7 +445,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       hallL.push({ p: [p.x, -.124, p.z], c: lamp, k: .00011, s: .00035 });
     });
     [-1, 1].forEach(function (s) {
-      [.15, .225].forEach(function (r) {
+      [.215, .255].forEach(function (r) {
         var a = s * (L.HA - .03), p = dirP(r, a), q = dirP(r, s * (L.HA - .2));
         var px = p.x + (q.x - p.x) * .03, pz = p.z + (q.z - p.z) * .03;
         hallL.push({ p: [px, -.124, pz], c: lamp, k: .00011, s: .00035, side: s });
@@ -450,7 +453,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       });
     });
     var lampPosts = [{ x: L.TX0 - .013, z: -.119 }, { x: L.TX1 + .013, z: -.123 }];
-    if (!CRANE_ON) lampPosts = lampPosts.slice(1);   // the staircase now starts where the left lamp stood
+    lampPosts = [];   // the corridor now opens into the stair tower
+    [[-3.4, 15.5, 10.9], [8.0, 16.5, 12.6], [-3.4, 18.4, 14.4]].forEach(function (t) { hallL.push({ p: [L.AP.x + t[0] * .008, L.FL + t[1] * .008, L.AP.z - t[2] * .008], c: lamp, k: .00012, s: .0003, tower: true }); });
     lampPosts.forEach(function (q) { var w = toW(q.x, q.z); hallL.push({ p: [w.x, -.128, w.z], c: lamp, k: .00014, s: .0003 }); });
     var hallAmb = function (y) { var t = (y - L.FL) / (L.CEIL - L.FL); return [.27 + .1 * t, .2 + .07 * t, .13 + .045 * t]; };
 
@@ -548,20 +552,24 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     sign.position.set(L.TX0 + .0004, -.113, -.03); sign.rotation.y = Math.PI / 2;
 
     PAR = HG;
-    // ---- the music box hall ----
+    // ---- the music box hall: a pie-slice room with its tip cut off by a straight oak wall. You come up a stair tower
+    //      behind that wall and step out onto a high landing; two curving arms sweep down to the floor, and the music box
+    //      sits low on an oval dais under the glass dome. The key's drive is hidden in the outer wall and under the floor. ----
     var HA = L.HA, RI = L.RI, RO = L.RO, FL = L.FL, CEIL = L.CEIL, HH = CEIL - FL;
+    var FT = .008, HZW = L.HALL.z0;
+    function Q(x, z) { return { x: L.AP.x + x * FT, z: L.AP.z - z * FT }; }
+    function Yf(y) { return FL + y * FT; }
+    function ftOf(p) { return { x: (p.x - L.AP.x) / FT, z: (L.AP.z - p.z) / FT }; }
     var oakM = basic({ map: X.oak });
-    // where the corridor walls meet the hall's inner wall (follows the corridor module if it is moved)
-    function meet(xw) { var lo = L.TEND - .03, hi = L.ST_BOT; for (var k = 0; k < 60; k++) { var mid = (lo + hi) / 2, w = toW(xw, mid); if (Math.hypot(w.x - L.AP.x, w.z - L.AP.z) > RI) lo = mid; else hi = mid; } var w2 = toW(xw, (lo + hi) / 2); return Math.atan2(w2.x - L.AP.x, -(w2.z - L.AP.z)); }
-    var m0 = meet(L.TX0), m1 = meet(L.TX1), aL = Math.min(m0, m1), aR = Math.max(m0, m1);
-    if (!(aL > -HA && aR < HA)) { aL = -HA; aR = -HA; }
+    var xW = HZW * Math.tan(HA), rW = HZW / Math.cos(HA);
     add(arcWall(T, RO, -HA, HA, FL, CEIL, .035, HH, 120, 24), oakM, hallL, hallAmb);
-    [-1, 1].forEach(function (s) { add(lineWall(T, dirP(RI, s * HA), dirP(RO, s * HA), FL, CEIL, .035, HH, 40, 24), oakM, hallL, hallAmb); });
-    add(arcWall(T, RI, -HA, aL, FL, CEIL, .035, HH, 10, 24), oakM, hallL, hallAmb);
-    add(arcWall(T, RI, aR, HA, FL, CEIL, .035, HH, 30, 24), oakM, hallL, hallAmb);
-    add(arcWall(T, RI, aL, aR, L.DOORTOP, CEIL, .035, HH, 6, 16, FL), oakM, hallL, hallAmb);
+    [-1, 1].forEach(function (s) { add(lineWall(T, dirP(rW * FT, s * HA), dirP(RO, s * HA), FL, CEIL, .035, HH, 30, 24), oakM, hallL, hallAmb); });
+    // the straight inner wall, with the doorway out of the stair tower high up in it
+    var DXa = L.HALL.doorX0, DXb = L.HALL.doorX1, DYa = Yf(L.HALL.land), DYb = Yf(L.HALL.land + 6.8);
+    function iw(x0, x1, y0, y1, nu, mat) { return add(lineWall(T, Q(x0, HZW), Q(x1, HZW), y0, y1, .035, HH, nu, 12, FL), mat || oakM, hallL, hallAmb); }
+    iw(-xW, DXa, FL, CEIL, 24); iw(DXb, xW, FL, CEIL, 30); iw(DXa, DXb, DYb, CEIL, 3); iw(DXa, DXb, FL, DYa, 3);
     var hallFloor = add(sector(T, RI - .006, RO + .002, -HA - .01, HA + .01, FL + .0002, .04, 80, 30), basic({ map: X.marble }), hallL, hallAmb, 1.55);
-    // ceiling with a round opening for the glass dome
+    // ceiling with a round opening for the glass dome, right over the dais
     var DR = .055;
     add(sector(T, RI - .004, RO + .002, -HA - .01, HA + .01, CEIL, .03, 110, 44, function (x, z) { return Math.hypot(x - BCx, z - BCz) > DR; }), basic({ map: X.plaster }), hallL, hallAmb);
     var gildR = basic({ color: 0xd9ad4c });
@@ -570,40 +578,19 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var dh = .004, Rs = (DR * DR + dh * dh) / (2 * dh), thL = Math.asin(DR / Rs);
     var domeM = new T.MeshBasicMaterial({ map: X.dome, side: T.BackSide, toneMapped: false }); domeM.clippingPlanes = clip;
     var dome = new T.Mesh(new T.SphereGeometry(Rs, 64, 10, 0, Math.PI * 2, 0, thL), domeM); dome.position.set(BCx, CEIL + dh - Rs, BCz); HG.add(dome);
-    // gallery around the outer wall at cellar level
-    var galIn = .252, galY = -.0705;   // high enough that the key's shaft runs underneath it, not through its railing
-    add(sector(T, galIn, RO, -HA, HA, galY, .03, 90, 4), basic({ map: X.plank }), hallL, hallAmb);
-    add(sector(T, galIn, RO, -HA, HA, galY - .004, .03, 90, 4), basic({ map: X.plaster }), hallL, hallAmb);
-    add(arcWall(T, galIn, -HA, HA, galY - .004, galY, .035, .004, 90, 1), gildR, hallL, hallAmb);
-    var balM = basic({ color: 0xcfa24a });
-    for (var d = -HA + .02; d <= HA - .02; d += .042) { var bp = dirP(galIn + .0012, d); var b = rod(T, [bp.x, galY, bp.z], [bp.x, galY + .011, bp.z], .00055, balM, 6); HG.add(b); bakes.push([b, hallL, hallAmb]); }
-    var railPts = []; for (var d2 = -HA; d2 <= HA + 1e-6; d2 += HA / 40) { var rp = dirP(galIn + .0012, d2); railPts.push(new T.Vector3(rp.x, galY + .0115, rp.z)); }
-    add(new T.TubeGeometry(new T.CatmullRomCurve3(railPts), 120, .0009, 6, false), balM, hallL, hallAmb);
     // wall sconces
     var tulip = new T.MeshBasicMaterial({ color: 0xffe6b0, toneMapped: false }); tulip.clippingPlanes = clip;
     hallL.forEach(function (l, k) {
-      if (k === 0 || k > hallL.length - 3) return;
-      if (l.side === -1 && !CRANE_ON) return;   // the grand staircase runs along this wall; its own lamps stand in for these
+      if (k === 0 || l.tower) return;
       var b = new T.Mesh(new T.SphereGeometry(.0021, 10, 8), tulip); b.position.set(l.p[0], l.p[1], l.p[2]); b.scale.y = 1.35; HG.add(b);
       var arm = add(new T.BoxGeometry(.0014, .0014, .0014), gildR, hallL, hallAmb); arm.position.set(l.p[0], l.p[1] - .003, l.p[2]);
       glow(l.p[0], l.p[1], l.p[2], .02, .6);
     });
-    // lamp standards either side of the doorway
     var bronze = basic({ color: 0x8a6232 });
-    PAR = AI;
-    lampPosts.forEach(function (q) {
-      var post = rod(T, [q.x, FL, q.z], [q.x, -.13, q.z], .0012, bronze, 8); PAR.add(post); bakes.push([post, hallL, hallAmb]);
-      var base = add(new T.CylinderGeometry(.0035, .0045, .004, 16), bronze, hallL, hallAmb); base.position.set(q.x, FL + .002, q.z);
-      for (var k = 0; k < 3; k++) {
-        var a = k * 2.094, gx = q.x + Math.cos(a) * .003, gz = q.z + Math.sin(a) * .003;
-        var gb = new T.Mesh(new T.SphereGeometry(.0022, 12, 8), tulip); gb.position.set(gx, -.1275, gz); PAR.add(gb);
-      }
-      var top = new T.Mesh(new T.SphereGeometry(.0025, 12, 8), tulip); top.position.set(q.x, -.1235, q.z); PAR.add(top);
-      glow(q.x, -.126, q.z, .03, .7);
-    });
-    // grand doorway on the hall side
+    // grand doorway where the crew corridor opens into the stair tower
     var gildB = basic({ color: 0xc99a3e });
     var oakDark = basic({ map: X.oak, color: 0xb08860 });
+    PAR = AI;
     [[L.TX0 - .0025, -.0965], [L.TX1 + .0025, -.1055]].forEach(function (pp) {
       var dz = (-.1135 - pp[1]);
       var p = add(new T.BoxGeometry(.005, L.DOORTOP - FL + .002, Math.abs(dz)), oakDark, hallL, hallAmb); p.position.set(pp[0], (L.DOORTOP + FL) / 2 + .001, (pp[1] - .1135) / 2);
@@ -612,287 +599,249 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     });
     var lint = add(new T.BoxGeometry(L.TX1 - L.TX0 + .012, .006, .016), oakDark, hallL, hallAmb); lint.position.set(L.TXC, L.DOORTOP + .003, -.106);
     var lint2 = add(new T.BoxGeometry(L.TX1 - L.TX0 + .014, .0012, .0035), gildB, hallL, hallAmb); lint2.position.set(L.TXC, L.DOORTOP + .0065, -.1135);
-    var crest = add(new T.PlaneGeometry(.026, .0152), basic({ map: X.crest, transparent: true, side: T.FrontSide }), hallL, hallAmb, 1.25);
-    crest.position.set(L.TXC, L.DOORTOP + .0165, -.1145); crest.rotation.y = Math.PI;
-
     PAR = HG;
-    // ---- scaffold under the music box ----
+
     var brassS = std({ color: 0xd2a650, metalness: 1, roughness: .28 });
     var deckM = std({ color: 0x4a2914, roughness: .45, metalness: 0 });
     var giltS = std({ color: 0xe0b455, metalness: 1, roughness: .2 });
     var ironS = std({ color: 0x3c3632, metalness: .75, roughness: .42 });
     var rivS = std({ color: 0xd6aa52, metalness: 1, roughness: .25 });
-    // a vertical I-beam column (two flanges and a web) with brass rivet heads
-    function ibeam(x, z, y0, y1) {
-      var hgt = y1 - y0, yc = (y0 + y1) / 2;
-      [-1, 1].forEach(function (s) { var f = new T.Mesh(new T.BoxGeometry(.0075, hgt, .0009), ironS); f.position.set(x, yc, z + s * .0031); scaf.add(f); });
-      var w = new T.Mesh(new T.BoxGeometry(.0009, hgt, .0062), ironS); w.position.set(x, yc, z); scaf.add(w);
-      for (var y = y0 + .004; y < y1 - .002; y += .006) [-1, 1].forEach(function (s) { [-.0026, .0026].forEach(function (dx) { var r = new T.Mesh(new T.SphereGeometry(.00045, 6, 4), rivS); r.position.set(x + dx, y, z + s * .0037); scaf.add(r); }); });
-    }
-    // a horizontal I-beam girder from a to b at height y, along x (at z = c) or along z (at x = c)
-    function hgirder(a, b, y, c, ax) {
-      var len = b - a, mid = (a + b) / 2;
-      var parts = [[len, .0009, .0062, 0, .0031], [len, .0009, .0062, 0, -.0031], [len, .0062, .0009, 0, 0]];
-      parts.forEach(function (p) {
-        var m = new T.Mesh(ax === 'x' ? new T.BoxGeometry(p[0], p[1], p[2]) : new T.BoxGeometry(p[2], p[1], p[0]), ironS);
-        if (ax === 'x') m.position.set(mid, y + p[4], c); else m.position.set(c, y + p[4], mid);
-        scaf.add(m);
-      });
-    }
-    var HX = box.hx, HZ = box.hz, DECK = box.yBot - .0155;
-    var DX = HX + (CRANE_ON ? .009 : .003), DZ = HZ + (CRANE_ON ? .009 : .003);            // the platform round the music box (a walkway only for the crane)
-    var scaf = new T.Group(); scaf.position.set(BCx, 0, BCz); HG.add(scaf);
-    // the platform is the box's footprint plus a walkway, trimmed where the room's side walls come close
-    function clipPoly(pts, f) { var out = []; for (var i = 0; i < pts.length; i++) { var a = pts[i], b = pts[(i + 1) % pts.length], fa = f(a), fb = f(b); if (fa <= 0) out.push(a); if ((fa <= 0) !== (fb <= 0)) { var t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return out; }
-    var cH = Math.cos(L.HA), sH = Math.sin(L.HA), INS = .006;
-    var deckPoly = [[-DX, -DZ], [DX, -DZ], [DX, DZ], [-DX, DZ]];
-    deckPoly = clipPoly(deckPoly, function (p) { return (BCx + p[0] - L.AP.x) * cH + (BCz + p[1] - L.AP.z) * sH + INS; });
-    deckPoly = clipPoly(deckPoly, function (p) { return -(BCx + p[0] - L.AP.x) * cH + (BCz + p[1] - L.AP.z) * sH + INS; });
-    function inPoly(P, x, z) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { var a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
-    var dsh = new T.Shape(); deckPoly.forEach(function (p, i) { if (i) dsh.lineTo(p[0], -p[1]); else dsh.moveTo(p[0], -p[1]); });
-    var deck = new T.Mesh(new T.ExtrudeGeometry(dsh, { depth: .003, bevelEnabled: false }), deckM); deck.rotation.x = -Math.PI / 2; deck.position.y = DECK - .003; scaf.add(deck);
-    var trimPts = deckPoly.map(function (p) { return new T.Vector3(p[0], DECK - .0015, p[1]); }); trimPts.push(trimPts[0].clone());
-    for (var ti = 0; ti < trimPts.length - 1; ti++) scaf.add(rod(T, trimPts[ti].toArray(), trimPts[ti + 1].toArray(), .0017, giltS, 8));
-    // tall riveted steel beams under the box itself
-    var colX = [-HX + .006, 0, HX - .006], colZ = [-HZ + .006, HZ - .006];
-    colX.forEach(function (x) {
-      colZ.forEach(function (z) {
-        ibeam(x, z, FL + .004, DECK - .006, true);
-        var cap = new T.Mesh(new T.BoxGeometry(.009, .0028, .009), giltS); cap.position.set(x, DECK - .0046, z); scaf.add(cap);
-        var pl = new T.Mesh(new T.BoxGeometry(.01, .004, .01), giltS); pl.position.set(x, FL + .002, z); scaf.add(pl);
-      });
-    });
-    function brace(a, b) { scaf.add(rod(T, a, b, .0008, ironS, 6)); }
-    colZ.forEach(function (z) { hgirder(-HX + .006, HX - .006, DECK - .0075, z, 'x'); hgirder(-HX + .006, HX - .006, (FL + DECK) / 2, z, 'x'); });
-    colX.forEach(function (x) { hgirder(-HZ + .006, HZ - .006, DECK - .0075, x, 'z'); });
-    var yb0 = FL + .006, yb1 = DECK - .007, ym = (yb0 + yb1) / 2;
-    colZ.forEach(function (z) { for (var k = 0; k < 2; k++) { brace([colX[k], yb0, z], [colX[k + 1], yb1, z]); brace([colX[k], yb1, z], [colX[k + 1], yb0, z]); } });
-    [colX[0], colX[2]].forEach(function (x) { brace([x, yb0, colZ[0]], [x, yb1, colZ[1]]); brace([x, yb1, colZ[0]], [x, yb0, colZ[1]]); });
-
-    // ---- hand winding wheel on the winding shaft, reachable from the platform or the crane ----
-    var sh = opts.shaft || { a: [.026 - .242 * .192, -.088, -.038 - .97 * .192], b: [.026 - .242 * .306, -.088, -.038 - .97 * .306] };
-    var sa = new T.Vector3().fromArray(sh.a), sdir = new T.Vector3().fromArray(sh.b).sub(sa).normalize();
-    // The drive's route. The spring drum sits on the box with its winding arbor standing up out of its lid. If the level shaft
-    // from the key would run into the drum, it stops short of it, climbs over it and comes down onto the top of the arbor.
-    var DRV = (function () {
-      var key = new T.Vector3().fromArray(sh.b), y0 = sa.y, ar = opts.arbor;
-      if (!ar) return { key: key, end: sa.clone(), over: false };
-      var d = new T.Vector3(key.x - ar.x, 0, key.z - ar.z).normalize(), axis = new T.Vector3(ar.x, y0, ar.z);
-      var hitsDrum = ar.drumTop != null && ar.drumTop > y0 - .006;
-      if (!hitsDrum) return { key: key, end: axis, over: false, ar: ar, d: d };
-      var Q1 = axis.clone().addScaledVector(d, (ar.drumR || .03) + .012), yUp = Math.max(ar.top, ar.drumTop) + .009;
-      return { key: key, end: Q1, over: true, ar: ar, d: d, Q2: new T.Vector3(Q1.x, yUp, Q1.z), Q3: new T.Vector3(ar.x, yUp, ar.z) };
-    })();
-    HG.userData.drive = DRV;
-    var wheel = new T.Group(); if (DRV.d) wheel.position.copy(DRV.end).addScaledVector(DRV.d, .0125); else wheel.position.copy(sa).addScaledVector(sdir, .0145); wheel.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), sdir); HG.add(wheel);
-    var wheelSpin = new T.Group(); wheel.add(wheelSpin);
     var wheelM = std({ color: 0xe2b85a, metalness: 1, roughness: .22 });
     var craneRed = std({ color: 0x8c2219, roughness: .45, metalness: .2 });
+
+    // ---- merged parts: everything below is built into a few meshes ----
+    var parts = { oak: [], carpet: [], steel: [], brass: [], gilt: [], iron: [], lamp: [] };
+    function put(key, geo, x, y, z, ry, rx) {
+      var o = new T.Object3D(); o.position.set(x, y, z); o.rotation.order = 'YXZ'; o.rotation.y = ry || 0; o.rotation.x = rx || 0; o.updateMatrix();
+      parts[key].push(geo.applyMatrix4(o.matrix));
+    }
+    function boxP(key, w, h, d, x, y, z, ry) { put(key, new T.BoxGeometry(Math.max(1e-5, w), Math.max(1e-5, h), Math.max(1e-5, d)), x, y, z, ry); }
+    function rodP(key, a, b, r, seg) { var m = rod(T, a, b, r, brassS, seg); m.updateMatrix(); parts[key].push(m.geometry.clone().applyMatrix4(m.matrix)); m.geometry.dispose(); }
+    // an axis-aligned box given in feet (x across, z out from the apex, y up from the hall floor)
+    function boxF(key, x0, x1, y0, y1, z0, z1) { var a = Q((x0 + x1) / 2, (z0 + z1) / 2); boxP(key, (x1 - x0) * FT, (y1 - y0) * FT, (z1 - z0) * FT, a.x, Yf((y0 + y1) / 2), a.z, 0); }
+    function newel(x, y0, z, lampOn) {
+      boxP('oak', .004, .03, .004, x, y0 + .015, z);
+      put('gilt', new T.CylinderGeometry(.0018, .0024, .002, 12), x, y0 + .031, z);
+      if (lampOn) { put('lamp', new T.SphereGeometry(.0024, 12, 8).scale(1, 1.3, 1), x, y0 + .035, z); glow(x, y0 + .035, z, .022, .55); }
+      else put('gilt', new T.SphereGeometry(.0018, 10, 8), x, y0 + .0335, z);
+    }
+
+    // ---- the stair tower, between the crew corridor and the hall's inner wall ----
+    var TWR = L.TOWER, F0 = TWR.f;   // all in feet
+    function wallF(x0, z0, x1, z1, y0, y1) { add(lineWall(T, Q(x0, z0), Q(x1, z1), Yf(y0), Yf(y1), .03, HH, 30, 16, FL), steelM, hallL, hallAmb); }
+    var ch = (CEIL - FL) / FT, cy = (L.TCEIL - FL) / FT;
+    wallF(TWR.x0, TWR.z0, (L.TX0 - L.AP.x) / FT, TWR.z0, 0, ch);
+    wallF((L.TX1 - L.AP.x) / FT, TWR.z0, TWR.x1, TWR.z0, 0, ch);
+    wallF((L.TX0 - L.AP.x) / FT, TWR.z0, (L.TX1 - L.AP.x) / FT, TWR.z0, cy, ch);
+    wallF(TWR.x0, TWR.z0, TWR.x0, TWR.z1, 0, ch); wallF(TWR.x1, TWR.z0, TWR.x1, TWR.z1, 0, ch);
+    wallF(TWR.x0, TWR.z1 - .05, DXa, TWR.z1 - .05, 0, ch); wallF(DXb, TWR.z1 - .05, TWR.x1, TWR.z1 - .05, 0, ch);
+    wallF(DXa, TWR.z1 - .05, DXb, TWR.z1 - .05, L.HALL.land + 6.8, ch); wallF(DXa, TWR.z1 - .05, DXb, TWR.z1 - .05, 0, L.HALL.land);
+    // the floor of the tower's bottom landing (the hall floor runs under the rest)
+    var towerFloor = add(rectXZ(T, Q(F0.L0[0], 0).x, Q(F0.L0[1], 0).x, Q(0, F0.L0[3]).z, Q(0, TWR.z0).z, FL + .0004, .016, 6, 6), basic({ map: X.lino }), hallL, hallAmb);
+    // two flights, solid like a ship's stair, with a red runner; a divider wall between them
+    var RZ = .55, TRD = F0.tread;
+    function flight(xa, xb, z0, z1, ya, n) {
+      var dir = xb > xa ? 1 : -1;
+      for (var i = 0; i < n - 1; i++) {
+        var x0 = xa + dir * i * TRD, x1 = xa + dir * (i + 1) * TRD, top = ya + (i + 1) * RZ;
+        boxF('oak', Math.min(x0, x1), Math.max(x0, x1), 0, top, z0, z1);
+        boxF('carpet', Math.min(x0, x1), Math.max(x0, x1), top, top + .03, z0 + .45, z1 - .45);
+        boxF('gilt', Math.min(x0, x1) + (dir > 0 ? 0 : TRD - .12), Math.min(x0, x1) + (dir > 0 ? .12 : TRD), top, top + .04, z0, z1);
+      }
+    }
+    flight(F0.L0[1], F0.L1[0], F0.F1[0], F0.F1[1], 0, 10);
+    boxF('oak', F0.L1[0], F0.L1[1], 0, 5.5, F0.L1[2], F0.L1[3]); boxF('carpet', F0.L1[0] + .3, F0.L1[1] - .3, 5.5, 5.53, F0.L1[2] + .3, F0.L1[3] - .3);
+    flight(F0.L1[0], F0.L2[1], F0.F2[0], F0.F2[1], 5.5, 10);
+    boxF('oak', F0.L2[0], F0.L2[1], 0, 11, F0.L2[2], F0.L2[3]); boxF('carpet', F0.L2[0] + .3, F0.L2[1] - .3, 11, 11.03, F0.L2[2] + .3, F0.L2[3] - .3);
+    boxF('steel', F0.L0[1], F0.L1[0], 0, ch - .1, F0.F1[1], F0.F2[0]);
+    // brass handrails on the walls
+    [[F0.L0[1], F0.L1[0], F0.F1[0] + .15, 0, 5.5], [F0.L1[0], F0.L2[1], F0.F2[1] - .15, 5.5, 11]].forEach(function (h) {
+      var a = Q(h[0], h[2]), b = Q(h[1], h[2]); rodP('brass', [a.x, Yf(h[3] + 3), a.z], [b.x, Yf(h[4] + 3), b.z], .0008, 8);
+    });
+    // lamps in the tower
+    hallL.filter(function (l) { return l.tower; }).forEach(function (l) { put('lamp', new T.SphereGeometry(.0022, 12, 8), l.p[0], l.p[1], l.p[2]); glow(l.p[0], l.p[1], l.p[2], .02, .55); });
+    // the doorway out onto the landing: a gilt frame, oak leaves folded back into the tower, the crest above
+    var dA = Q(DXa, HZW), dB = Q(DXb, HZW);
+    boxP('gilt', .0014, DYb - DYa + .002, .003, dA.x - .0007, (DYa + DYb) / 2, dA.z - .0012); boxP('gilt', .0014, DYb - DYa + .002, .003, dB.x + .0007, (DYa + DYb) / 2, dB.z - .0012);
+    boxP('gilt', dB.x - dA.x + .004, .0016, .003, (dA.x + dB.x) / 2, DYb + .0008, dA.z - .0012);
+    [[DXa, 1], [DXb, -1]].forEach(function (d) { var p = Q(d[0], HZW - .7); boxP('oak', .0012, DYb - DYa - .0004, (DXb - DXa) / 2 * FT, Q(d[0] + d[1] * .1, 0).x, (DYa + DYb) / 2, p.z, 0); });
+    var crest = add(new T.PlaneGeometry(.0175, .0102), basic({ map: X.crest, transparent: true, side: T.FrontSide }), hallL, hallAmb, 1.25);
+    crest.position.set((dA.x + dB.x) / 2, DYb + .0062, dA.z - .0016); crest.rotation.y = Math.PI;
+    var exitProxy = new T.Mesh(new T.BoxGeometry(dB.x - dA.x, DYb - DYa, .01), new T.MeshBasicMaterial({ visible: false })); exitProxy.position.set((dA.x + dB.x) / 2, (DYa + DYb) / 2, dA.z); HG.add(exitProxy);
+    var towerProxy = new T.Mesh(new T.BoxGeometry((TWR.x1 - TWR.x0) * FT, .03, (TWR.z1 - TWR.z0) * FT), new T.MeshBasicMaterial({ visible: false }));
+    var tc = Q((TWR.x0 + TWR.x1) / 2, (TWR.z0 + TWR.z1) / 2); towerProxy.position.set(tc.x, Yf(3), tc.z); HG.add(towerProxy);
+
+    // ---- the grand landing and its two curving arms ----
+    var LND = L.HALL, LY = LND.land;
+    boxF('oak', -LND.landX, LND.landX, LY - .6, LY, HZW, LND.landZ1); boxF('carpet', -LND.landX + .4, LND.landX - .4, LY, LY + .03, HZW + .2, LND.landZ1 - .4);
+    boxF('gilt', -LND.landX, LND.landX, LY - .7, LY - .55, LND.landZ1 - .05, LND.landZ1 + .05);
+    [-1, 1].forEach(function (s) { var c = Q(s * (LND.landX - .8), LND.landZ1 - .5); rodP('iron', [c.x, FL, c.z], [c.x, Yf(LY - .6), c.z], .0013, 10); put('gilt', new T.CylinderGeometry(.0024, .0024, .0012, 12), c.x, Yf(LY - .65), c.z); });
+    // balustrade along the landing's front: wrought iron, a gilt rail on top
+    (function () { var a = Q(-LND.landX + .2, LND.landZ1 - .15), b = Q(LND.landX - .2, LND.landZ1 - .15); rodP('gilt', [a.x, Yf(LY + 3), a.z], [b.x, Yf(LY + 3), b.z], .0009, 8);
+      for (var x = -LND.landX + .2; x <= LND.landX - .2 + 1e-6; x += .7) { var p = Q(x, LND.landZ1 - .15); rodP('iron', [p.x, Yf(LY), p.z], [p.x, Yf(LY + 3), p.z], .00042, 5); if (Math.round(x / .7) % 3 === 0) put('gilt', new T.SphereGeometry(.0007, 6, 5), p.x, Yf(LY + 1.6), p.z); } })();
+    var ARM = LND.arm, AW = 2.2;
+    function armPts(s) {   // the walking line of one arm, from the landing (t = 0) to the floor (t = 1), in feet
+      var p0 = [s * ARM[0][0], ARM[0][1]], p1 = [s * ARM[1][0], ARM[1][1]], p2 = [s * ARM[2][0], ARM[2][1]], out = [];
+      for (var i = 0; i <= 80; i++) { var t = i / 80, u = 1 - t; out.push([u * u * p0[0] + 2 * t * u * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * t * u * p1[1] + t * t * p2[1]]); }
+      var len = [0]; for (var j = 1; j < out.length; j++) len.push(len[j - 1] + Math.hypot(out[j][0] - out[j - 1][0], out[j][1] - out[j - 1][1]));
+      return { p: out, len: len, L: len[len.length - 1] };
+    }
+    function armAt(A, d) {   // point and tangent (feet) at distance d along the arm
+      d = Math.max(0, Math.min(A.L, d)); var i = 1; while (i < A.len.length - 1 && A.len[i] < d) i++;
+      var f = (d - A.len[i - 1]) / Math.max(1e-9, A.len[i] - A.len[i - 1]), a = A.p[i - 1], b = A.p[i], tx = b[0] - a[0], tz = b[1] - a[1], tl = Math.hypot(tx, tz) || 1;
+      return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, tx: tx / tl, tz: tz / tl };
+    }
+    var arms = {}, armProxies = [], band = [], NR = 20;
+    [-1, 1].forEach(function (s) {
+      var A = armPts(s), dep = A.L / (NR - 1); arms[s] = A;
+      for (var i = 0; i < NR - 1; i++) {
+        var m = armAt(A, (i + .5) * dep), top = LY - (i + 1) * RZ, c = Q(m.x, m.z), yaw = Math.atan2(m.tx, -m.tz);
+        boxP('oak', 2 * AW * FT, .0012, dep * FT * 1.35, c.x, Yf(top) - .0006, c.z, yaw);
+        boxP('carpet', 2 * (AW - .55) * FT, .0003, dep * FT * 1.35, c.x, Yf(top) + .00015, c.z, yaw);
+        var r0 = armAt(A, i * dep), cr0 = Q(r0.x, r0.z); boxP('oak', 2 * AW * FT, RZ * FT, .0006, cr0.x, Yf(top + RZ / 2), cr0.z, Math.atan2(r0.tx, -r0.tz));
+        [-1, 1].forEach(function (k) { var e = Q(m.x - m.tz * k * (AW + .05), m.z + m.tx * k * (AW + .05)); boxP('oak', .0012, .0075, dep * FT * 1.35, e.x, Yf(top) - .0035, e.z, yaw); });
+      }
+      // wrought-iron balusters and a gilt handrail on both sides of the arm
+      [-1, 1].forEach(function (k) {
+        var pts = [];
+        for (var d = 0; d <= A.L + 1e-6; d += A.L / 40) { var m2 = armAt(A, d), e2 = Q(m2.x - m2.tz * k * (AW - .1), m2.z + m2.tx * k * (AW - .1)), y2 = LY - LY * d / A.L; pts.push([e2.x, Yf(y2 + 3), e2.z]); }
+        for (var q = 1; q < pts.length; q++) rodP('gilt', pts[q - 1], pts[q], .0009, 8);
+        for (var b2 = 0; b2 < NR - 1; b2++) { var m3 = armAt(A, (b2 + .5) * dep), e3 = Q(m3.x - m3.tz * k * (AW - .1), m3.z + m3.tx * k * (AW - .1)), t3 = LY - (b2 + 1) * RZ; rodP('iron', [e3.x, Yf(t3), e3.z], [e3.x, Yf(LY - LY * (b2 + .5) * dep / A.L + 3), e3.z], .00042, 5); }
+        var ft = armAt(A, A.L), ef = Q(ft.x - ft.tz * k * (AW - .1), ft.z + ft.tx * k * (AW - .1)); newel(ef.x, FL, ef.z, true);
+      });
+      for (var c2 = 0; c2 < 5; c2++) {   // tap targets over the arm
+        var pa = armAt(A, A.L * c2 / 5), pb = armAt(A, A.L * (c2 + 1) / 5), qa = Q(pa.x, pa.z), qb = Q(pb.x, pb.z), lc = Math.hypot(qb.x - qa.x, qb.z - qa.z);
+        var pr = new T.Mesh(new T.BoxGeometry(2 * AW * FT + .006, RZ * FT * 4 + .03, lc + .004), new T.MeshBasicMaterial({ visible: false }));
+        pr.position.set((qa.x + qb.x) / 2, Yf(LY - LY * (c2 + .5) / 5) + .012, (qa.z + qb.z) / 2); pr.rotation.y = Math.atan2(qb.x - qa.x, qb.z - qa.z); HG.add(pr); armProxies.push(pr);
+      }
+      for (var d4 = .3; d4 <= A.L; d4 += .9) { var m4 = armAt(A, d4), q4 = Q(m4.x, m4.z); band.push({ x: q4.x, z: q4.z, y: Yf(LY - LY * d4 / A.L) }); }
+    });
+
+    // ---- the dais under the dome, sized to the box ----
+    var HX = box.hx, HZ = box.hz;
+    var hxF = HX / FT, hzF = HZ / FT, DA = Math.max(1.19 * hxF + 1.0, hxF + 2.9), DB = Math.min(Math.max(1.19 * hzF + 1.0, hzF + 1.8), LND.daisMaxB), NE = 4, DH = LND.daisH;
+    var DAU = DA * FT, DBU = DB * FT, DECK = Yf(DH), DX = DAU, DZ = DBU;
+    var cz0 = ftOf({ x: BCx, z: BCz }).z;
+    function sup(t, a, b) { var c = Math.cos(t), s2 = Math.sin(t); return { x: a * Math.sign(c) * Math.pow(Math.abs(c), 2 / NE), z: b * Math.sign(s2) * Math.pow(Math.abs(s2), 2 / NE) }; }
+    function supGeo(g, a, b) {   // bend a unit circle's geometry into the dais's rounded oblong
+      var p = g.attributes.position;
+      for (var i = 0; i < p.count; i++) { var x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); if (r < 1e-9) continue; var q = sup(Math.atan2(z, x), a, b); var rr = r > .999 ? 1 : r; if (r > 1.001) { q = sup(Math.atan2(z, x), a + (r - 1), b + (r - 1)); rr = 1; } p.setXYZ(i, q.x * rr, p.getY(i), q.z * rr); }
+      p.needsUpdate = true; g.computeVertexNormals(); return g;
+    }
+    put('oak', supGeo(new T.CylinderGeometry(1, 1, DH * FT, 120, 1, true), DAU, DBU), BCx, Yf(DH / 2), BCz);
+    put('carpet', supGeo(new T.CylinderGeometry(1, 1, .0004, 120), DAU - .001, DBU - .001), BCx, DECK + .0001, BCz);
+    put('gilt', supGeo(new T.TorusGeometry(1, .0009, 6, 120).rotateX(Math.PI / 2), DAU, DBU), BCx, DECK - .0004, BCz);
+    put('gilt', supGeo(new T.TorusGeometry(1, .0007, 6, 120).rotateX(Math.PI / 2), DAU, DBU), BCx, FL + .0006, BCz);
+    var deck = new T.Mesh(supGeo(new T.CylinderGeometry(1, 1, .001, 60), DAU, DBU), new T.MeshBasicMaterial({ visible: false })); deck.position.set(BCx, DECK, BCz); HG.add(deck);
+    // a front step up onto the dais, and the low brass rail round its rim (open at the step)
+    var frontZ = cz0 - DB, GAP = 2.0;
+    boxF('oak', DA - .2, DA + 1.0, 0, DH / 2, cz0 - GAP, cz0 + GAP); boxF('carpet', DA - .2, DA + .95, DH / 2, DH / 2 + .02, cz0 - GAP + .3, cz0 + GAP - .3);
+    (function () {
+      var ra = DA - .45, rb = DB - .45, N = 160, seg = [], segs = [];
+      for (var i = 0; i <= N; i++) {
+        var a = i / N * Math.PI * 2 + Math.PI, sp = sup(a, ra, rb), x = sp.x, z = cz0 + sp.z, inGap = x > 0 && Math.abs(z - cz0) < GAP - .2;
+        if (inGap) { if (seg.length > 1) segs.push(seg); seg = []; continue; }
+        var p = Q(x, z); seg.push([p.x, DECK + 2.2 * FT, p.z, p.x, p.z]);
+      }
+      if (seg.length > 1) segs.push(seg);
+      segs.forEach(function (sg) {
+        for (var j = 1; j < sg.length; j++) rodP('brass', sg[j - 1].slice(0, 3), sg[j].slice(0, 3), .0007, 6);
+        for (var k = 0; k < sg.length; k += 4) rodP('brass', [sg[k][3], DECK, sg[k][4]], [sg[k][3], DECK + 2.2 * FT, sg[k][4]], .00045, 5);
+        [sg[0], sg[sg.length - 1]].forEach(function (e) { put('gilt', new T.SphereGeometry(.0011, 8, 6), e[0], e[1], e[2]); });
+      });
+    })();
+    var scaf = new T.Group(); scaf.position.set(BCx, 0, BCz); HG.add(scaf);
+    var deckPoly = []; for (var dp = 0; dp < 48; dp++) { var spp = sup(dp / 48 * Math.PI * 2, DAU, DBU); deckPoly.push([spp.x, spp.z]); }
+    function inPoly(P, x, z) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { var a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+
+    // ---- the key's drive, hidden: one bevel gearbox in the outer wall turns it straight down, an upright shaft runs
+    //      down a chase behind the panelling, and a 1:1 roller chain under the floor carries it to a sprocket on the
+    //      bottom of the spring arbor, which comes down out of the box through the dais ----
+    var sh = opts.shaft || { a: [.026 - .242 * .192, -.088, -.038 - .97 * .192], b: [.026 - .242 * .306, -.088, -.038 - .97 * .306] };
+    var sa = new T.Vector3().fromArray(sh.a), sdir = new T.Vector3().fromArray(sh.b).sub(sa).normalize();
+    var arbor = opts.arbor || { x: BCx, z: BCz, top: box.yTop, bot: box.yBot };
+    var DRV = (function () {
+      var key = new T.Vector3().fromArray(sh.b), y0 = key.y, kd = new T.Vector3(key.x - L.AP.x, 0, key.z - L.AP.z), kr = kd.length(); kd.normalize();
+      var G1 = new T.Vector3(L.AP.x + kd.x * (RO + .004), y0, L.AP.z + kd.z * (RO + .004)), yC = FL - .0095;
+      var S2 = new T.Vector3(G1.x, yC, G1.z), S1 = new T.Vector3(arbor.x, yC, arbor.z);
+      // the hand-winding pedestal stands at the dais's left front edge; the chain runs round its sprocket too
+      var spd = sup(Math.PI + .75, DAU - .0065, DBU - .0065), ped = new T.Vector3(BCx + spd.x, yC, BCz - spd.z);
+      return { key: key, G1: G1, S1: S1, S2: S2, ped: ped, end: G1.clone(), over: false, ar: arbor, d: kd.clone().negate() };
+    })();
+    HG.userData.drive = DRV; HG.userData.X = X;
+    (function () {
+      var hid = new T.Group(); hid.name = 'hiddenDrive'; HG.add(hid);
+      var brz = std({ color: 0xb07a3a, metalness: .9, roughness: .35 }), stl = std({ color: 0x3a3936, metalness: .75, roughness: .45 }), chn = std({ color: 0x9a9a96, metalness: .9, roughness: .35 });
+      function cylAt(p, r, h, m, axis) { var c = new T.Mesh(new T.CylinderGeometry(r, r, h, 20), m); c.position.copy(p); if (axis) c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis); hid.add(c); return c; }
+      hid.add(rod(T, DRV.key.toArray(), DRV.G1.toArray(), .0024, brassS, 12));                            // key shaft through the base
+      var W0 = new T.Vector3(L.AP.x - DRV.d.x * RO, DRV.G1.y, L.AP.z - DRV.d.z * RO);
+      cylAt(W0.clone().addScaledVector(DRV.d, -.0015), .0042, .005, brz, DRV.d);                         // bushing in the wall
+      var gb = new T.Mesh(new T.BoxGeometry(.0095, .0085, .0095), brz); gb.position.copy(DRV.G1); hid.add(gb);   // the one gearbox
+      var bk = new T.Mesh(new T.BoxGeometry(.012, .0014, .012), stl); bk.position.set(DRV.G1.x, DRV.G1.y - .0049, DRV.G1.z); hid.add(bk);
+      hid.add(rod(T, [DRV.G1.x, DRV.G1.y - .004, DRV.G1.z], [DRV.S2.x, DRV.S2.y - .006, DRV.S2.z], .0016, brassS, 10));   // upright shaft in the chase
+      [.35, .7].forEach(function (f) { var y = DRV.G1.y + (FL - DRV.G1.y) * f; cylAt(new T.Vector3(DRV.G1.x, y, DRV.G1.z), .0036, .004, brz); });
+      hid.add(rod(T, [DRV.S1.x, arbor.bot !== undefined ? arbor.bot : box.yBot, DRV.S1.z], [DRV.S1.x, DRV.S1.y - .006, DRV.S1.z], .0016, brassS, 10));   // the arbor carried down
+      [DRV.S1, DRV.S2, DRV.ped].forEach(function (p) { cylAt(p, .0048, .0014, chn); cylAt(new T.Vector3(p.x, p.y - .0055, p.z), .0045, .0026, brz); });
+      [[DRV.S2, DRV.S1], [DRV.S1, DRV.ped], [DRV.ped, DRV.S2]].forEach(function (pr) {   // one chain loop round all three sprockets, in a channel under the floor
+        var a = pr[0], b = pr[1], cl = a.distanceTo(b), m = new T.Mesh(new T.BoxGeometry(.0009, .0012, cl), chn); m.position.copy(a).lerp(b, .5); m.lookAt(b); hid.add(m);
+        var ch2 = new T.Mesh(new T.BoxGeometry(.014, .0005, cl + .014), stl); ch2.position.copy(a).lerp(b, .5); ch2.position.y = FL - .0185; ch2.lookAt(new T.Vector3(b.x, ch2.position.y, b.z)); hid.add(ch2);
+      });
+    })();
+    // the hand winding wheel, flat on a brass pedestal on the dais, over the chain
+    var wheel = new T.Group(); wheel.position.set(DRV.ped.x, DECK + 3.1 * FT, DRV.ped.z); wheel.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(0, 1, 0)); HG.add(wheel);
+    rodP('gilt', [DRV.ped.x, DECK, DRV.ped.z], [DRV.ped.x, DECK + 3.0 * FT, DRV.ped.z], .0017, 14);
+    put('gilt', new T.CylinderGeometry(.0034, .0042, .0018, 18), DRV.ped.x, DECK + .0009, DRV.ped.z);
+    var wheelSpin = new T.Group(); wheel.add(wheelSpin);
     wheelSpin.add(new T.Mesh(new T.TorusGeometry(.0072, .00075, 8, 40), wheelM));
     wheelSpin.add(new T.Mesh(new T.CylinderGeometry(.0016, .0016, .003, 16).rotateX(Math.PI / 2), wheelM));
     for (var k6 = 0; k6 < 6; k6++) { var a6 = k6 * Math.PI / 3; wheelSpin.add(rod(T, [0, 0, 0], [Math.cos(a6) * .0072, Math.sin(a6) * .0072, 0], .00045, wheelM, 5)); }
     wheelSpin.add(rod(T, [.0072, 0, 0], [.0072, 0, .0045], .0007, craneRed, 8));
     var wheelProxy = new T.Mesh(new T.SphereGeometry(.012, 10, 8), new T.MeshBasicMaterial({ visible: false })); wheel.add(wheelProxy);
 
-    // ---- a glass lid over the music box, so you can walk on top and watch the cylinder and comb below ----
+    // ---- an invisible floor over the top of the box, and a brass ship's ladder up to it from the dais ----
     var LIDY = box.yTop + .0008;
-    var glassM = std({ color: 0xcfe6ff, metalness: .1, roughness: .04, transparent: true, opacity: .2, depthWrite: false, side: T.DoubleSide });
-    var lid = new T.Mesh(new T.BoxGeometry(2 * HX, .0008, 2 * HZ), glassM); lid.position.set(BCx, LIDY - .0004, BCz); lid.visible = false; HG.add(lid);   // invisible floor over the whole top (still tappable)
-    // the box sits lower than before, so a brass drive takes the winding shaft down to it
-    if (opts.drop) {
-      var shA = DRV.end.clone(), ar = DRV.ar, shC = shA;
-      // the level shaft from the gold key, in through the wall to the first gearbox (the page's own straight one is hidden)
-      HG.add(rod(T, DRV.key.toArray(), DRV.end.toArray(), .0028, brassS, 16));
-      if (DRV.over) {   // up and over the spring drum, then down onto the top of the arbor
-        HG.add(rod(T, DRV.end.toArray(), DRV.Q2.toArray(), .0022, brassS, 12));
-        HG.add(rod(T, DRV.Q2.toArray(), DRV.Q3.toArray(), .0022, brassS, 12));
-        HG.add(rod(T, [DRV.Q3.x, DRV.Q3.y, DRV.Q3.z], [DRV.Q3.x, ar.top - .001, DRV.Q3.z], .0016, brassS, 12));
-        var cp3 = new T.Mesh(new T.CylinderGeometry(.0034, .0034, .0024, 20), giltS); cp3.position.set(DRV.Q3.x, ar.top + .0008, DRV.Q3.z); HG.add(cp3);   // the coupling that grips the arbor's square end
-      } else if (ar && ar.top < shA.y - .0045) {   // the arbor stops below the gearbox: an upright rod takes the drive down onto it
-        HG.add(rod(T, [shA.x, shA.y + .002, shA.z], [shA.x, ar.top - .001, shA.z], .0014, brassS, 12));
-        var cp2 = new T.Mesh(new T.CylinderGeometry(.0034, .0034, .0024, 20), giltS); cp2.position.set(shA.x, ar.top + .0008, shA.z); HG.add(cp2);
-      }
-      // where the key's shaft comes in: a hole in the hall's outer wall with a flanged bronze bushing, a hanger bearing
-      // halfway along, and a right-angle gearbox where it turns down to the box, so it never just floats or passes through a wall
-      if (opts.shaft && opts.shaft.b) {
-        var shB = DRV.key.clone(), dir = shA.clone().sub(shB), len = dir.length(); dir.normalize();
-        var up = new T.Vector3(0, 1, 0), qd = new T.Quaternion().setFromUnitVectors(up, dir);
-        var bronze = std({ color: 0xb07a3a, metalness: .9, roughness: .35 }), ironS = std({ color: 0x2b2a28, metalness: .7, roughness: .5 });
-        var tW = -1; for (var k7 = 0; k7 <= 400; k7++) { var t7 = k7 / 400, q7 = shB.clone().addScaledVector(dir, t7 * len); if (Math.hypot(q7.x - L.AP.x, q7.z - L.AP.z) <= RO - .0002) { tW = t7 * len; break; } }
-        if (tW > 0) {
-          var W0 = shB.clone().addScaledVector(dir, tW);
-          var fl = new T.Mesh(new T.CylinderGeometry(.0068, .0068, .0012, 28), bronze); fl.quaternion.copy(qd); fl.position.copy(W0).addScaledVector(dir, .0006); HG.add(fl);
-          var cl = new T.Mesh(new T.CylinderGeometry(.0041, .0041, .0055, 22), bronze); cl.quaternion.copy(qd); cl.position.copy(W0).addScaledVector(dir, .0035); HG.add(cl);
-          for (var k8 = 0; k8 < 4; k8++) {   // four bolts holding the flange to the wall
-            var a8 = k8 * Math.PI / 2 + Math.PI / 4, off = new T.Vector3(Math.cos(a8) * .0052, Math.sin(a8) * .0052, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), dir));
-            var bo = new T.Mesh(new T.CylinderGeometry(.0007, .0007, .0009, 8), ironS); bo.quaternion.copy(qd); bo.position.copy(W0).add(off).addScaledVector(dir, .0014); HG.add(bo);
-          }
-          // a hanger bearing halfway between the wall and the gearbox, hung from the ceiling on a steel rod
-          var Mh = W0.clone().lerp(shA, .5);
-          var pb = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .005, 22), bronze); pb.quaternion.copy(qd); pb.position.copy(Mh); HG.add(pb);
-          // a drop hanger: the bearing is clamped in a yoke on two legs that spread to a plate bolted to the ceiling, so it can't swing or turn
-          var sdv = new T.Vector3(-dir.z, 0, dir.x).normalize();
-          var yoke = new T.Mesh(new T.BoxGeometry(.0016, .0062, .0016), ironS); yoke.position.set(Mh.x, Mh.y + .0045, Mh.z); HG.add(yoke);
-          [-1, 1].forEach(function (sg) { HG.add(rod(T, [Mh.x, Mh.y + .0075, Mh.z], [Mh.x + sdv.x * .012 * sg, CEIL - .0006, Mh.z + sdv.z * .012 * sg], .0006, ironS, 6)); });
-          var cp = new T.Mesh(new T.BoxGeometry(.004, .0008, .004), ironS); cp.scale.set(1, 1, 1); cp.position.set(Mh.x, CEIL - .0004, Mh.z); cp.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(dir.x, 0, dir.z).normalize()); cp.scale.x = 7; HG.add(cp);
-        }
-        // a right-angle gearbox (a pair of bevel gears inside) at each corner of the drive, each hung from the ceiling
-        var corners = DRV.over ? [DRV.end, DRV.Q2, DRV.Q3] : [shA];
-        corners.forEach(function (P, ci) {
-          var gb = new T.Mesh(new T.BoxGeometry(ci ? .0075 : .0095, ci ? .0068 : .0085, ci ? .0075 : .0095), bronze);
-          gb.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(dir.x, 0, dir.z).normalize()); gb.position.copy(P); HG.add(gb);
-          var gc = new T.Mesh(new T.CylinderGeometry(.0028, .0028, .001, 18), ironS); gc.position.set(P.x, P.y + (ci ? .0039 : .0048), P.z); HG.add(gc);
-        });
-        var hangAt = DRV.over ? DRV.Q2.clone().lerp(DRV.Q3, .5) : shA;
-        HG.add(rod(T, [hangAt.x, hangAt.y + .0025, hangAt.z], [hangAt.x, CEIL - .0002, hangAt.z], .0006, ironS, 6));
-        var steel = std({ color: 0x3a3936, metalness: .75, roughness: .45 });
-        function bar(a, b, w) { var v = new T.Vector3().subVectors(b, a), m = new T.Mesh(new T.BoxGeometry(w || .0014, .0014, v.length()), steel); m.position.copy(a).lerp(b, .5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), v.clone().normalize()); HG.add(m); return m; }
-        function plate(p, w) { var m = new T.Mesh(new T.BoxGeometry(w || .004, .0009, w || .004), steel); m.position.copy(p); HG.add(m); return m; }
-        var sdv2 = new T.Vector3(-dir.z, 0, dir.x).normalize();
-        var G1 = corners[0], foot = new T.Vector3(Math.max(box.cx - DX, Math.min(box.cx + DX, G1.x)), DECK + .0005, Math.max(box.cz - DZ, Math.min(box.cz + DZ, G1.z)));
-        [-1, 1].forEach(function (sg) { bar(G1.clone().addScaledVector(sdv2, .004 * sg).add(new T.Vector3(0, -.004, 0)), foot.clone().addScaledVector(sdv2, .004 * sg)); });   // two legs down to the stand
-        plate(foot, .011);
-        if (DRV.over) {
-          bar(DRV.end.clone().addScaledVector(sdv2, .0052), DRV.Q2.clone().addScaledVector(sdv2, .0045), .0016);   // ties the first gearbox to the second
-          bar(DRV.Q2.clone().add(new T.Vector3(0, .0042, 0)), DRV.Q3.clone().add(new T.Vector3(0, .0042, 0)), .0016);   // and the second to the last
-        }
-        var br = DRV.ar && DRV.ar.bridge, last = corners[corners.length - 1];
-        if (br) {   // the last gearbox is bolted to the box's barrel bridge, the fixed post beside the spring drum, so it can't turn round the arbor
-          var bt = new T.Vector3(br.x, br.top + .0006, br.z);
-          bar(last.clone().add(new T.Vector3(0, -.002, 0)), bt.clone().add(new T.Vector3(0, .0007, 0)), .0018);
-          plate(bt, .0045);
-        }
-      }
-    }
+    var lid = new T.Mesh(new T.BoxGeometry(2 * HX, .0008, 2 * HZ), new T.MeshBasicMaterial({ visible: false })); lid.position.set(BCx, LIDY - .0004, BCz); HG.add(lid);
+    var LZ = cz0, LTop = hxF - .3, LFoot = hxF + 2.0;
+    (function () {
+      var a = Q(LFoot, LZ), b = Q(LTop, LZ);
+      [-1, 1].forEach(function (s) { var o = s * 1.0 * FT; rodP('brass', [a.x, DECK, a.z + o], [b.x, LIDY, b.z + o], .0007, 8); rodP('brass', [b.x, LIDY, b.z + o], [b.x - .0006, LIDY + 3 * FT, b.z + o], .0006, 8); rodP('brass', [a.x, DECK + 3 * FT, a.z + o], [b.x, LIDY + 3 * FT, b.z + o], .0006, 8); });
+      var nT = Math.max(3, Math.round((LIDY - DECK) / (.8 * FT)));
+      for (var i = 1; i < nT; i++) { var f = i / nT, p = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }; boxP('brass', .0028, .0006, 2 * FT, p.x, DECK + (LIDY - DECK) * f, p.z, 0); }
+    })();
 
+    // ---- the merged meshes ----
+    var stairG = new T.Group(); stairG.name = 'grandStair'; HG.add(stairG);
+    var mats = { oak: basic({ map: X.oak }), carpet: basic({ color: 0x8a1420 }), steel: steelM, brass: brassS, gilt: giltS, iron: std({ color: 0x2c2722, roughness: .6, metalness: .6 }), lamp: tulip };
+    Object.keys(parts).forEach(function (key) {
+      if (!parts[key].length) return;
+      var geo = mergeGeos(T, parts[key]), mm = new T.Mesh(geo, mats[key]); mm.name = 'hall_' + key; stairG.add(mm);
+      if (key === 'oak' || key === 'carpet' || key === 'steel') bakes.push([mm, hallL, hallAmb, key === 'carpet' ? 1.1 : 1]);
+    });
 
-    // ---- grand staircase: from a landing at the corridor's mouth it turns and climbs along the left wall,
-    //      ends at a small round perch looking down on the music box, and a bridge runs from the perch onto its top ----
-    // Built from the box's own size, so it is rebuilt to fit whenever the size slider changes.
-    // Wood and carpet are merged into a few meshes and lit by the same baked hall lamps as the walls.
+    // ---- the walking line: corridor end, up the tower, out onto the landing, down the left arm, over to the dais ----
     var stair = (function () {
-      var g = new T.Group(); g.name = 'grandStair'; HG.add(g);
-      var h1 = { x: Math.sin(-HA), z: -Math.cos(-HA) }, nIn = { x: Math.cos(-HA), z: Math.sin(-HA) };
-      function W(u, v) { return { x: L.AP.x + u * h1.x + v * nIn.x, z: L.AP.z + u * h1.z + v * nIn.z }; }
-      function UV(p) { var dx = p.x - L.AP.x, dz = p.z - L.AP.z; return { u: dx * h1.x + dz * h1.z, v: dx * nIn.x + dz * nIn.z }; }
-      function nrm(a) { var l = Math.hypot(a.x, a.z) || 1; return { x: a.x / l, z: a.z / l }; }
-      var OFF = .0175, W2 = .0105, RW = W2 + .0008, topY = LIDY, rise = topY - FL, U_TOP = .205, RT = .018, RP = .019, RH = .024;
-      // the landing at the mouth of the corridor, and the first flight leading off it towards the left wall
-      var M = toW(L.TXC, -.128), LHX = .0135, LHZ = .013;
-      var d1 = nrm(toW(L.TXC - 1, -.128)); d1 = nrm({ x: d1.x - M.x, z: d1.z - M.z });
-      var S0 = { x: M.x + d1.x * (LHX + .001), z: M.z + d1.z * (LHX + .001) };
-      var uvS = UV(S0), dv = d1.x * nIn.x + d1.z * nIn.z, tX = (uvS.v - OFF) / -dv;
-      var X = { x: S0.x + d1.x * tX, z: S0.z + d1.z * tX }, cth = d1.x * h1.x + d1.z * h1.z, th = Math.acos(Math.max(-1, Math.min(1, cth))), tl = RT * Math.tan(th / 2);
-      var A1 = { x: X.x - d1.x * tl, z: X.z - d1.z * tl }, A2 = { x: X.x + h1.x * tl, z: X.z + h1.z * tl };
-      var n1 = nrm({ x: h1.x - d1.x * cth, z: h1.z - d1.z * cth }), C = { x: A1.x + n1.x * RT, z: A1.z + n1.z * RT };
-      var al0 = Math.atan2(A1.z - C.z, A1.x - C.x), al1 = Math.atan2(A2.z - C.z, A2.x - C.x), dal = al1 - al0;
-      while (dal > Math.PI) dal -= 2 * Math.PI; while (dal < -Math.PI) dal += 2 * Math.PI;
-      var Ttop = W(U_TOP, OFF);
-      var len1 = Math.max(0, Math.hypot(A1.x - S0.x, A1.z - S0.z)), lenA = RT * Math.abs(dal), len2 = Math.hypot(Ttop.x - A2.x, Ttop.z - A2.z), Lt = len1 + lenA + len2;
-      function at(s) {   // a point on the walking line of the stairs, s from the first step to the top
-        s = Math.max(0, Math.min(Lt, s));
-        if (s <= len1) return { x: S0.x + d1.x * s, z: S0.z + d1.z * s, tx: d1.x, tz: d1.z };
-        if (s <= len1 + lenA) { var a = al0 + dal * (s - len1) / lenA, sg = dal > 0 ? 1 : -1; return { x: C.x + RT * Math.cos(a), z: C.z + RT * Math.sin(a), tx: -Math.sin(a) * sg, tz: Math.cos(a) * sg }; }
-        var f = s - len1 - lenA; return { x: A2.x + h1.x * f, z: A2.z + h1.z * f, tx: h1.x, tz: h1.z };
-      }
-      function side(p, k) { return { x: p.x - p.tz * k, z: p.z + p.tx * k }; }   // k > 0 is the side towards the music box
-      function yAt(s) { return FL + rise * Math.max(0, Math.min(1, s / Lt)); }
-      var n = Math.max(8, Math.round(rise / .0045)), tr = Lt / n;
-      var parts = { oak: [], carpet: [], brass: [], gilt: [], iron: [], lamp: [] }, rails = [];
-      function put(key, geo, x, y, z, ry, rx) {
-        var o = new T.Object3D(); o.position.set(x, y, z); o.rotation.order = 'YXZ'; o.rotation.y = ry || 0; o.rotation.x = rx || 0; o.updateMatrix();
-        parts[key].push(geo.applyMatrix4(o.matrix));
-      }
-      function boxP(key, w, h, d, x, y, z, ry, rx) { put(key, new T.BoxGeometry(w, h, d), x, y, z, ry, rx); }
-      function rodP(key, a, b, r, seg) { var m = rod(T, a, b, r, brassS, seg); m.updateMatrix(); parts[key].push(m.geometry.clone().applyMatrix4(m.matrix)); m.geometry.dispose(); }
-      function rail(pts, r) { for (var i = 1; i < pts.length; i++) rodP('brass', pts[i - 1], pts[i], r || .0009, 8); rails.push(pts); }
-      function newel(x, y0, z, ry, lampOn) {
-        boxP('oak', .004, .03, .004, x, y0 + .015, z, ry);
-        put('gilt', new T.CylinderGeometry(.0018, .0024, .002, 12), x, y0 + .031, z);
-        if (lampOn) { put('lamp', new T.SphereGeometry(.0024, 12, 8).scale(1, 1.3, 1), x, y0 + .035, z); glow(x, y0 + .035, z, .022, .55); }
-        else put('gilt', new T.SphereGeometry(.0018, 10, 8), x, y0 + .0335, z);
-      }
-      // the bottom landing
-      boxP('carpet', 2 * LHX, .0003, 2 * LHZ, M.x, FL + .00015, M.z, Math.atan2(d1.x, d1.z));
-      // treads, red runner, risers and the stepped stringers
-      for (var i = 0; i < n; i++) {
-        var sm = (i + .5) * tr, p = at(sm), yaw = Math.atan2(p.tx, p.tz), y = FL + rise * (i + 1) / n;
-        var inArc = sm > len1 && sm < len1 + lenA, dep = tr * (inArc ? 1 + W2 / RT : 1) + .0006;
-        boxP('oak', 2 * W2, .0012, dep, p.x, y - .0006, p.z, yaw);
-        boxP('carpet', 2 * W2 - .006, .0003, dep, p.x, y + .00015, p.z, yaw);
-        var q = at(i * tr); boxP('oak', 2 * W2, rise / n, .0006, q.x, FL + rise * (i + .5) / n, q.z, Math.atan2(q.tx, q.tz));
-        [-1, 1].forEach(function (k) { var e = side(p, k * (W2 + .0004)); boxP('oak', .0012, .006, dep, e.x, y - .003, e.z, yaw); });
-      }
-      // the perch: a round platform just past the top step, level with the top of the music box
-      var tp = at(Lt), Pc = { x: Ttop.x + h1.x * .006 + nIn.x * .006, z: Ttop.z + h1.z * .006 + nIn.z * .006 };
-      put('oak', new T.CylinderGeometry(RP, RP, .0016, 48), Pc.x, topY - .0008, Pc.z);
-      put('carpet', new T.CylinderGeometry(RP - .003, RP - .003, .0003, 48), Pc.x, topY + .00015, Pc.z);
-      put('gilt', new T.TorusGeometry(RP, .0007, 6, 64).rotateX(Math.PI / 2), Pc.x, topY - .0008, Pc.z);
-      // stair handrails: they run from newel posts at the foot up to where they meet the perch's edge
-      var railEnd = {};
-      [-1, 1].forEach(function (k) {
-        var pts = [], last = 0, ds = .004;
-        for (var s = 0; s <= Lt + .03; s += ds) {
-          var p = at(Math.min(s, Lt)), e = side(p, k * RW); if (s > Lt) { e.x += h1.x * (s - Lt); e.z += h1.z * (s - Lt); }
-          if (Math.hypot(e.x - Pc.x, e.z - Pc.z) < RP - .0004) break;
-          pts.push([e.x, yAt(s) + RH, e.z]); last = s;
-        }
-        railEnd[k] = { s: last, p: pts[pts.length - 1] };
-        rail(pts);
-        for (var j = 0; j <= n; j += 2) { var sj = j * tr; if (sj > last) break; var pj = at(sj), ej = side(pj, k * RW), yj = FL + rise * Math.min(n, j + .5) / n; rodP('brass', [ej.x, yj, ej.z], [ej.x, yAt(sj) + RH, ej.z], .00045, 5); }
-        var p0 = side(at(0), k * RW); newel(p0.x, FL, p0.z, Math.atan2(d1.x, d1.z), true);
-        var pe = railEnd[k].p; newel(pe[0], pe[1] - RH, pe[2], 0, false);
-      });
-      // the bridge, from the perch to the near end of the music box, level with its top
-      var T0 = { x: BCx - HX + .002, z: Math.max(BCz - HZ + .007, Math.min(BCz + HZ - .007, Pc.z - .035)) };
-      var db = nrm({ x: T0.x - Pc.x, z: T0.z - Pc.z }), bp = { x: -db.z, z: db.x }, BW = .0085, yawB = Math.atan2(db.x, db.z);
-      var Bs = { x: Pc.x + db.x * (RP - .002), z: Pc.z + db.z * (RP - .002) }, blen = Math.max(.003, Math.hypot(T0.x - Bs.x, T0.z - Bs.z));
-      var bm = { x: (Bs.x + T0.x) / 2, z: (Bs.z + T0.z) / 2 };
-      boxP('oak', .016, .0014, blen + .002, bm.x, topY - .0007, bm.z, yawB);
-      boxP('carpet', .011, .0003, blen + .002, bm.x, topY + .00015, bm.z, yawB);
-      var along = Math.sqrt(Math.max(0, (RP - .0008) * (RP - .0008) - BW * BW));
-      [-1, 1].forEach(function (k) {
-        var a = { x: Pc.x + db.x * along + bp.x * BW * k, z: Pc.z + db.z * along + bp.z * BW * k }, b = { x: T0.x + bp.x * BW * k, z: T0.z + bp.z * BW * k };
-        rail([[a.x, topY + RH, a.z], [b.x, topY + RH, b.z]], .0008);
-        var L2 = Math.hypot(b.x - a.x, b.z - a.z); for (var f = 0; f <= L2 + 1e-6; f += .006) { var x = a.x + (b.x - a.x) * f / L2, z = a.z + (b.z - a.z) * f / L2; rodP('brass', [x, topY, z], [x, topY + RH, z], .00042, 5); }
-      });
-      // the perch railing: round the front of the perch, open where the stairs come up and where the bridge leaves
-      var gapB = Math.asin(Math.min(.99, (BW + .0012) / (RP - .0008))), angB = Math.atan2(db.z, db.x);
-      function ang(p) { return Math.atan2(p[2] - Pc.z, p[0] - Pc.x); }
-      function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
-      var aL = ang(railEnd[-1].p), aR = ang(railEnd[1].p), back = Math.atan2(-h1.z, -h1.x);
-      // go round from the wall-side rail end to the box-side rail end the way that does not pass the stairs
-      var sweep = wrap(aR - aL); if (Math.abs(wrap(back - aL)) < Math.abs(sweep) && Math.sign(wrap(back - aL)) === Math.sign(sweep)) sweep = sweep > 0 ? sweep - 2 * Math.PI : sweep + 2 * Math.PI;
-      var arcs = [], cur = [], NS = 60, perchGapOK = true;
-      for (var m = 0; m <= NS; m++) {
-        var a = aL + sweep * m / NS, inGap = Math.abs(wrap(a - angB)) < gapB;
-        if (m === 0 && inGap) perchGapOK = false;
-        if (inGap) { if (cur.length > 1) arcs.push(cur); cur = []; continue; }
-        cur.push([Pc.x + Math.cos(a) * (RP - .0008), topY + RH, Pc.z + Math.sin(a) * (RP - .0008)]);
-      }
-      if (cur.length > 1) arcs.push(cur);
-      if (Math.abs(wrap(aR - angB)) < gapB) perchGapOK = false;
-      arcs.forEach(function (pts) { rail(pts, .0008); for (var q = 0; q < pts.length; q += 3) rodP('brass', [pts[q][0], topY, pts[q][2]], [pts[q][0], topY + RH, pts[q][2]], .00042, 5); });
-      // iron columns under the perch, and under the middle of the bridge where it clears the platform round the box
-      rodP('iron', [Pc.x, FL, Pc.z], [Pc.x, topY - .0016, Pc.z], .0013, 10);
-      if (bm.x < BCx - HX - .016) rodP('iron', [bm.x, FL, bm.z], [bm.x, topY - .0015, bm.z], .0011, 10);
-      var mats = { oak: basic({ map: X.oak }), carpet: basic({ color: 0x8a1420 }), brass: brassS, gilt: giltS, iron: std({ color: 0x2c2722, roughness: .6, metalness: .6 }), lamp: tulip };
-      Object.keys(parts).forEach(function (key) {
-        if (!parts[key].length) return;
-        var geo = mergeGeos(T, parts[key]), mm = new T.Mesh(geo, mats[key]); mm.name = 'stair_' + key; g.add(mm);
-        if (key === 'oak' || key === 'carpet') bakes.push([mm, hallL, hallAmb, key === 'carpet' ? 1.1 : 1]);
-      });
-      // invisible tap targets over the flights
-      var proxies = [];
-      for (var c = 0; c < 6; c++) {
-        var s0 = Lt * c / 6, s1 = Lt * (c + 1) / 6, pa = at(s0), pb = at(s1), lc = Math.hypot(pb.x - pa.x, pb.z - pa.z);
-        var pr = new T.Mesh(new T.BoxGeometry(2 * W2 + .006, (yAt(s1) - yAt(s0)) + .03, lc + .004), new T.MeshBasicMaterial({ visible: false }));
-        pr.position.set((pa.x + pb.x) / 2, (yAt(s0) + yAt(s1)) / 2 + .012, (pa.z + pb.z) / 2); pr.rotation.y = Math.atan2(pb.x - pa.x, pb.z - pa.z); g.add(pr); proxies.push(pr);
-      }
-      var band = []; for (var sb = .002; sb <= Lt; sb += .003) band.push(at(sb));
-      var onTop = { x: Math.max(BCx - HX + .012, Math.min(BCx + HX - .012, T0.x + db.x * .014)), z: Math.max(BCz - HZ + .012, Math.min(BCz + HZ - .012, T0.z + db.z * .014)) };
-      return { g: g, proxies: proxies, at: at, yAt: yAt, Lt: Lt, n: n, S0: S0, d1: d1, W2: W2, RW: RW, band: band, M: M, footSpot: M, topY: topY, Pc: Pc, RP: RP,
-        Bs: Bs, T: T0, db: db, onTop: onTop, rails: rails, perchGapOK: perchGapOK, top: tp };
+      var P3 = [], marks = {};
+      function pt(x, y, z) { P3.push([x, y, z]); }
+      function mark(k) { marks[k] = P3.length - 1; }
+      var ex = (L.TXC - L.AP.x) / FT, F1z = (F0.F1[0] + F0.F1[1]) / 2, F2z = (F0.F2[0] + F0.F2[1]) / 2, L1x = (F0.L1[0] + F0.L1[1]) / 2, L2x = (DXa + DXb) / 2;
+      pt(ex, 0, TWR.z0 - .3); pt(ex, 0, F1z); mark('t0');
+      pt(F0.L0[1], 0, F1z); pt(F0.L1[0], 5.5, F1z); pt(L1x, 5.5, F1z); pt(L1x, 5.5, F2z); pt(F0.L1[0], 5.5, F2z); pt(F0.L2[1], 11, F2z); pt(L2x, 11, F2z); mark('t1');
+      pt(L2x, 11, HZW); mark('exit'); pt(L2x, 11, HZW + 1.2); pt(0, 11, LND.landZ1 - .6); mark('view');
+      var A = arms[-1], st0 = armAt(A, 0); pt(st0.x + 1.2, 11, st0.z); mark('armTop');
+      for (var d = 0; d <= A.L + 1e-6; d += A.L / 30) { var m = armAt(A, d); pt(m.x, LY - LY * d / A.L, m.z); }
+      var fe = armAt(A, A.L); pt(fe.x + fe.tx * 1.5 - Math.sign(fe.x) * 1.0, 0, fe.z + fe.tz * 1.5); mark('foot');
+      var pts = P3.map(function (p) { var q = Q(p[0], p[2]); return { x: q.x, y: Yf(p[1]), z: q.z }; });
+      var cum = [0]; for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z) + 1e-6);
+      var Lt = cum[cum.length - 1];
+      function seg(s) { s = Math.max(0, Math.min(Lt, s)); var i = 1; while (i < cum.length - 1 && cum[i] < s) i++; return { i: i, f: (s - cum[i - 1]) / (cum[i] - cum[i - 1]) }; }
+      function at(s) { var g = seg(s), a = pts[g.i - 1], b = pts[g.i], tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1; return { x: a.x + (b.x - a.x) * g.f, z: a.z + (b.z - a.z) * g.f, tx: tx / tl, tz: tz / tl }; }
+      function yAt(s) { var g = seg(s), a = pts[g.i - 1], b = pts[g.i]; return a.y + (b.y - a.y) * g.f; }
+      var S = {}; Object.keys(marks).forEach(function (k) { S[k] = cum[marks[k]]; });
+      var D = Q(0, Math.max(frontZ - 4.0, HZW + 1.1)), Dend = Q(DA + 2.0, cz0), entry = Q(DA - .5, cz0), lfoot = Q(LFoot + .3, LZ), ltop = Q(LTop - .3, LZ), onTop = Q(Math.max(0, LTop - 2.5), LZ);
+      var pp = ftOf(DRV.ped), pedOut = Q(pp.x, cz0 - DB - 1.1);   // in front of the dais, just below the wheel
+      return { g: stairG, at: at, yAt: yAt, Lt: Lt, s: S, Dend: Dend, proxies: armProxies, towerProxy: towerProxy, exitProxy: exitProxy, band: band, AW: AW * FT,
+        M: D, footSpot: D, D: D, entry: entry, ladder: { foot: lfoot, top: ltop }, onTop: onTop, pedOut: pedOut, topY: LIDY, deckY: DECK,
+        dais: { x: BCx, z: BCz, a: DAU, b: DBU, n: NE, sup: sup }, foot: at(S.foot) };
     })();
     // ---- crane: a boom from a hub over the box, angled down to an open cage ----
     var CAGE = .0115;                                  // half the cage width
@@ -1036,7 +985,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       HG: HG, ACC: ACC, X: X, doorPivot: doorPivot, doorWheel: doorWheel, doorProxy: doorProxy, lidPivot: lidPivot, lid: lid, holeProxy: holeProxy, stairsProxy: stairsProxy,
       tunFloor: tunFloor, hallFloor: hallFloor, cabProxy: cabProxy, scaf: scaf, crane: crane, cr: cr, crState: crState,
       stair: stair, crane: crane,
-      cabAt: cabAt, setCrane: setCrane, wheel: wheel, wheelSpin: wheelSpin, wheelProxy: wheelProxy, fx: fx, animate: animate, DX: HX + .004, DZ: HZ + .004, deckPoly: deckPoly, onDeck: onDeck, deck: deck, lid: lid, LIDY: LIDY, HX: HX, HZ: HZ, DECK: DECK, CAGE: CAGE, BC: { x: BCx, z: BCz }, box: box,
+      cabAt: cabAt, setCrane: setCrane, wheel: wheel, wheelSpin: wheelSpin, wheelProxy: wheelProxy, fx: fx, animate: animate, DX: DX, DZ: DZ, deckPoly: deckPoly, onDeck: onDeck, deck: deck, lid: lid, LIDY: LIDY, HX: HX, HZ: HZ, DECK: DECK, CAGE: CAGE, BC: { x: BCx, z: BCz }, box: box,
       lights: [sp1, sp2, sp3, domeLight, glint, floorFill], envMats: [brassS, giltS, craneRed, deckM]
     };
   }
@@ -1080,25 +1029,39 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     console.log('walk: music box', JSON.stringify(box));
 
     if (G.mbF) G.mbF.visible = false;   // the old floor of the music box room: the room is now two storeys tall
-    // ---- music box size: the box, its steel stand, deck and walkway scale together ----
-    // The pivot is on the hall floor right under the end of the winding shaft, so the drive from the gold key always meets the box.
-    var SZ = { min: .5, max: 1, key: 'globeWalk.boxSize' };
-    var feet = mbG.children.filter(function (o) { var g = o.geometry; return o.isMesh && g && g.type === 'CylinderGeometry' && g.parameters && Math.abs(g.parameters.height - .02) < 1e-6 && Math.abs(g.parameters.radiusTop - .004) < 1e-6; });
-    var base = { pos: mbM.position.clone(), sc: mbM.scale.x, X: mbP.X, Z: mbP.Z, Y0: mbP.Y0, box: Object.assign({}, box),
-      feet: feet.map(function (o) { return { o: o, p: o.position.clone(), s: o.scale.clone() }; }),
-      piv: arb ? { x: arb.x, z: arb.z } : mbP.p2 ? { x: mbP.p2.x, z: mbP.p2.z } : { x: mbP.X, z: mbP.Z }, shaftY: mbP.p2 ? mbP.p2.y : -.088, arb: arb };
-    function sizeBox(k) {
-      var P = base.piv, F = L.FL, sx = function (x) { return P.x + (x - P.x) * k; }, sz = function (z) { return P.z + (z - P.z) * k; }, sy = function (y) { return F + (y - F) * k; };
-      mbM.scale.setScalar(base.sc * k); mbM.position.set(sx(base.pos.x), sy(base.pos.y), sz(base.pos.z));
-      base.feet.forEach(function (f) { f.o.position.set(sx(f.p.x), sy(f.p.y), sz(f.p.z)); f.o.scale.copy(f.s).multiplyScalar(k); });
-      mbP.X = sx(base.X); mbP.Z = sz(base.Z); if (base.Y0 !== undefined) mbP.Y0 = sy(base.Y0);
-      var b = base.box;
-      return { box: { cx: sx(b.cx), cz: sz(b.cz), yBot: sy(b.yBot), yTop: sy(b.yTop), hx: b.hx * k, hz: b.hz * k },
-        drop: base.shaftY - sy(base.shaftY - DROP), arbor: base.arb ? { x: base.arb.x, z: base.arb.z, top: sy(base.arb.top), drumR: (base.arb.drumR || 0) * k, drumTop: base.arb.drumTop != null ? sy(base.arb.drumTop) : null, bridge: base.arb.bridge ? { x: sx(base.arb.bridge.x), z: sz(base.arb.bridge.z), top: sy(base.arb.bridge.top) } : null } : null };
+    // ---- the music box sits low on the dais in the middle of the hall, its comb facing the landing ----
+    var SZ = { min: .4, max: .8, def: .7, key: 'globeWalk.boxSize2' };
+    mbG.children.forEach(function (o) { var g = o.geometry; if (o.isMesh && g && g.type === 'CylinderGeometry' && g.parameters && Math.abs(g.parameters.height - .02) < 1e-6 && Math.abs(g.parameters.radiusTop - .004) < 1e-6) o.visible = false; });   // its old feet
+    var DAIS = { x: L.AP.x, z: L.AP.z - L.HALL.daisZ * .008, y: L.FL + L.HALL.daisH * .008 };
+    function localBox(objs) {
+      mbG.updateMatrixWorld(true); var inv = mbG.matrixWorld.clone().invert(), b = new T.Box3();
+      [].concat(objs).forEach(function (ob) { if (!ob || !ob.traverse) return; ob.updateMatrixWorld(true); ob.traverse(function (o) { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); } }); });
+      return b;
     }
-    var boxK = 1; try { boxK = Math.max(SZ.min, Math.min(SZ.max, +localStorage.getItem(SZ.key) || 1)); } catch (e) { }
+    // turn the box so its comb faces the landing
+    try {
+      var Pp = mbM.userData.parts || {}, tb0 = localBox(Pp.teeth || []), cb0 = localBox(Pp.cylinder);
+      if (!mbM.userData.walkTurned && !tb0.isEmpty() && !cb0.isEmpty()) {
+        var tc0 = tb0.getCenter(new T.Vector3()), cc0 = cb0.getCenter(new T.Vector3()), cur = Math.atan2(tc0.x - cc0.x, tc0.z - cc0.z);
+        mbM.userData.walkTurned = 1; mbM.rotation.y += Math.round(-cur / (Math.PI / 2)) * Math.PI / 2;
+      }
+    } catch (e) { }
+    var b0 = localBox(mbM), base = { sc: mbM.scale.x, pos: mbM.position.clone(), c: b0.getCenter(new T.Vector3()), min: b0.min.clone(), size: b0.getSize(new T.Vector3()) };
+    function sizeBox(k) {
+      mbM.scale.setScalar(base.sc * k);
+      // the dais sits as far out as it can with a little room behind it, so a big box leaves more floor in front
+      var hzF = base.size.z / 2 * k / .008, DBf = Math.min(Math.max(1.19 * hzF + 1.0, hzF + 1.8), L.HALL.daisMaxB);
+      DAIS.z = L.AP.z - Math.min(27.6, L.RO / .008 - DBf - 1.2) * .008;
+      mbM.position.set(DAIS.x - (base.c.x - base.pos.x) * k, DAIS.y - (base.min.y - base.pos.y) * k, DAIS.z - (base.c.z - base.pos.z) * k);
+      mbM.updateMatrixWorld(true);
+      mbP.X = DAIS.x; mbP.Z = DAIS.z; if (mbP.Y0 !== undefined) mbP.Y0 = DAIS.y;
+      var bx = { cx: DAIS.x, cz: DAIS.z, yBot: DAIS.y, yTop: DAIS.y + base.size.y * k, hx: base.size.x / 2 * k, hz: base.size.z / 2 * k };
+      var ar = null; try { var wa = (mbM.userData.parts || {}).windingArbor; if (wa) { var ab = localBox(wa); ar = { x: (ab.min.x + ab.max.x) / 2, z: (ab.min.z + ab.max.z) / 2, top: ab.max.y, bot: ab.min.y }; } } catch (e) { }
+      return { box: bx, arbor: ar };
+    }
+    var boxK = SZ.def; try { var sv0 = +localStorage.getItem(SZ.key); if (sv0) boxK = Math.max(SZ.min, Math.min(SZ.max, sv0)); } catch (e) { }
     var sized = sizeBox(boxK);
-    function makeLevel(sz) { return buildLevel(T, { clip: V.pl || [], box: sz.box, drop: sz.drop, arbor: sz.arbor, shaft: mbP.p1 && mbP.p2 ? { a: mbP.p2.toArray(), b: mbP.p1.toArray() } : null }); }
+    function makeLevel(sz) { return buildLevel(T, { clip: V.pl || [], box: sz.box, arbor: sz.arbor, shaft: mbP.p1 && mbP.p2 ? { a: mbP.p2.toArray(), b: mbP.p1.toArray() } : null }); }
     var B = makeLevel(sized);
     mbG.add(B.HG);
     var HG = B.HG, BC = B.BC, cr = B.cr, crS = B.crState;
@@ -1147,13 +1110,14 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
 
     function hallOK(x, z, m) {
       m = m || .006;
-      var dx = x - L.AP.x, dz = z - L.AP.z, r = Math.hypot(dx, dz);
-      if (r < L.RI + m || r > L.RO - m) return false;
-      var a = Math.atan2(dx, -dz); if (Math.abs(a) > L.HA) return false;
-      if (r * Math.sin(L.HA - Math.abs(a)) < m) return false;
-      if (Math.abs(x - BC.x) < B.DX + m && Math.abs(z - BC.z) < B.DZ + m) return false;
-      if (CRANE_ON && S.mode !== 'ride') { var c = B.cabAt(crS.th); if (crS.h < L.FL + .01 && Math.abs(x - c.x) < .016 + m && Math.abs(z - c.z) < .016 + m) return false; }
-      var st = B.stair; if (st && (x - st.S0.x) * st.d1.x + (z - st.S0.z) * st.d1.z > .002) { var rr = (st.W2 + .004 + m) * (st.W2 + .004 + m); for (var bi = 0; bi < st.band.length; bi++) { var bq = st.band[bi], ddx = x - bq.x, ddz = z - bq.z; if (ddx * ddx + ddz * ddz < rr) return false; } if (Math.hypot(x - st.Pc.x, z - st.Pc.z) < .004 + m) return false; }
+      var fx = (x - L.AP.x) / .008, fz = (L.AP.z - z) / .008, mf = m / .008, r = Math.hypot(fx, fz);
+      if (fz < L.HALL.z0 + mf || r > L.RO / .008 - mf) return false;
+      var a = Math.atan2(fx, fz); if (Math.abs(a) > L.HA) return false;
+      if (r * Math.sin(L.HA - Math.abs(a)) < mf) return false;
+      var st = B.stair; if (!st) return true;
+      var dz = st.dais, ex = Math.abs(x - dz.x) / (dz.a + m), ez = Math.abs(z - dz.z) / (dz.b + m); if (Math.pow(ex, dz.n) + Math.pow(ez, dz.n) < 1) return false;
+      var rr = (st.AW + m) * (st.AW + m), yLow = L.FL + 1.5 * .008, yHigh = L.FL + 6.9 * .008;   // you can walk under the arms where they are higher than your head
+      for (var i = 0; i < st.band.length; i++) { var q = st.band[i]; if (q.y < yLow || q.y > yHigh) continue; var ddx = x - q.x, ddz = z - q.z; if (ddx * ddx + ddz * ddz < rr) return false; }
       return true;
     }
     function inTunnel(x, z) { var q = toL(x, z); return q.z > -.112 && q.z < L.ST_BOT + .002 && q.x > L.TX0 && q.x < L.TX1; }
@@ -1163,24 +1127,32 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var DOOR_T = toW(L.TXC, -.1), DOOR_H = toW(L.TXC, -.12);
     function hallRoute(a, b) {
       if (segOK(a, b)) return [b];
-      var m = .014, cs = [[BC.x - B.DX - m, BC.z + B.DZ + m], [BC.x + B.DX + m, BC.z + B.DZ + m], [BC.x + B.DX + m, BC.z - B.DZ - m], [BC.x - B.DX - m, BC.z - B.DZ - m]].map(function (c) { return { x: c[0], z: c[1] }; });
-      var best = null, bl = 1e9;
-      cs.forEach(function (c) { if (hallOK(c.x, c.z) && segOK(a, c) && segOK(c, b)) { var l = Math.hypot(c.x - a.x, c.z - a.z) + Math.hypot(b.x - c.x, b.z - c.z); if (l < bl) { bl = l; best = [c, b]; } } });
-      if (best) return best;
-      for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) {
-        var c1 = cs[i], c2 = cs[j]; if (i === j || !hallOK(c1.x, c1.z) || !hallOK(c2.x, c2.z)) continue;
-        if (segOK(a, c1) && segOK(c1, c2) && segOK(c2, b)) { var l2 = Math.hypot(c1.x - a.x, c1.z - a.z) + Math.hypot(c2.x - c1.x, c2.z - c1.z) + Math.hypot(b.x - c2.x, b.z - c2.z); if (l2 < bl) { bl = l2; best = [c1, c2, b]; } }
+      // shortest way round the dais and under the arms: a small graph of spots round the dais
+      var dz = B.stair.dais, nodes = [a];
+      [.0085, .013].forEach(function (o) { for (var i = 0; i < 28; i++) { var sp = dz.sup(i / 28 * Math.PI * 2, dz.a + o, dz.b + o), c = { x: dz.x + sp.x, z: dz.z + sp.z }; if (hallOK(c.x, c.z)) nodes.push(c); } });
+      nodes.push(b);
+      var n = nodes.length, dist = [], prev = [], done = [], edge = {};
+      for (var i = 0; i < n; i++) { dist.push(i ? 1e9 : 0); prev.push(-1); done.push(false); }
+      function ok(i, j) { var k = i < j ? i + ',' + j : j + ',' + i; if (edge[k] === undefined) edge[k] = segOK(nodes[i], nodes[j]); return edge[k]; }
+      for (var it = 0; it < n; it++) {
+        var u = -1; for (var q = 0; q < n; q++) if (!done[q] && (u < 0 || dist[q] < dist[u])) u = q;
+        if (u < 0 || dist[u] >= 1e9) break; done[u] = true; if (u === n - 1) break;
+        for (var v = 0; v < n; v++) {
+          if (done[v]) continue;
+          var l = Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z); if (dist[u] + l >= dist[v]) continue;
+          if (ok(u, v)) { dist[v] = dist[u] + l; prev[v] = u; }
+        }
       }
-      return best || [clampSeg(a, b)];
+      if (prev[n - 1] < 0) return [clampSeg(a, b)];
+      var out = [], c2 = n - 1; while (c2 > 0) { out.unshift(nodes[c2]); c2 = prev[c2]; }
+      return out;
     }
     function route(to) {
       var a = { x: S.x, z: S.z }, fromT = inTunnel(a.x, a.z) && !hallOK(a.x, a.z), toT = inTunnel(to.x, to.z) && !hallOK(to.x, to.z);
       if (fromT && toT) return [tz(toL(to.x, to.z).z)];
-      if (fromT) { var p = [DOOR_T, DOOR_H]; return p.concat(hallRoute(DOOR_H, to)); }
-      if (toT) { var r = hallRoute(a, DOOR_H); return r.concat([DOOR_T, tz(toL(to.x, to.z).z)]); }
+      if (fromT || toT) return [];   // the corridor and the hall only meet by way of the stair tower
       return hallRoute(a, to);
     }
-
     // keyframe player
     function play(keys, done) { S.q = { keys: keys, i: 0, t: 0, from: { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch }, done: done }; }
     function walkKeys(pts, y, pitch, speed) {
@@ -1231,24 +1203,53 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     // ---------- from the bottom of the hatch stairs everything is automatic: through the corridor and the door,
     //            onto the landing, up the grand staircase to the perch and over the bridge, the camera on the music box ----------
-    function autoToBox() {
-      S.auto = true; S.aimYaw = S.yaw; S.aimPitch = S.pitch; document.body.classList.add('autowalk');
-      say('To the music box', 'Walking you to the music box, keeping it in view. Tap the screen to stop and walk on your own.');
-      function toLanding() {
-        if (!S.auto) return;
-        if (S.door < 1 && toL(S.x, S.z).z > DOOR_Z) { play(walkKeys([tz(DOOR_Z + .011)], L.FL + L.EYE, -.02, .05), function () { if (S.auto) openDoor(toLanding); }); return; }
-        play(walkKeys(route(B.stair.M), L.FL + L.EYE, -.04, .05), function () { if (S.auto) climb(arrived); });
+    // walk along the stairs' line between two points of it, either way, the height following the treads
+    function pathKeys(s0, s1, pitch, speed) {
+      var st = B.stair, up = s1 >= s0, len = Math.abs(s1 - s0), K = Math.max(2, Math.ceil(len / .005)), keys = [];
+      for (var i = 1; i <= K; i++) {
+        var s = s0 + (s1 - s0) * i / K, p = st.at(s), yw = up ? Math.atan2(p.tx, p.tz) : Math.atan2(-p.tx, -p.tz);
+        keys.push({ x: p.x, z: p.z, y: st.yAt(s) + L.EYE, yaw: yw, pitch: pitch === undefined ? 0 : pitch, d: len / K / (speed || .026), lin: 1, steps: 1 });
       }
-      function arrived() { S.auto = false; document.body.classList.remove('autowalk'); }
-      toLanding();
+      return keys;
+    }
+    function autoToBox() {
+      var st = B.stair, E = st.at(0);
+      S.auto = true; S.aimOn = false; S.aimYaw = S.yaw; S.aimPitch = S.pitch; document.body.classList.add('autowalk');
+      say('To the music box', 'Up the stair tower and out onto the landing. Tap the screen to stop and look around on your own.');
+      function corridor() {
+        if (!S.auto) return;
+        if (S.door < 1 && toL(S.x, S.z).z > DOOR_Z) { play(walkKeys([tz(DOOR_Z + .011)], L.FL + L.EYE, -.02, .05), function () { if (S.auto) openDoor(corridor); }); return; }
+        play(walkKeys([tz(toL(E.x, E.z).z)], L.FL + L.EYE, .05, .05), function () { if (S.auto) tower(); });
+      }
+      function tower() {
+        S.mode = 'anim';
+        play(pathKeys(0, st.s.exit, .12), function () {
+          enterHall(); S.aimOn = true; S.aimYaw = S.yaw; S.aimPitch = S.pitch;
+          play(pathKeys(st.s.exit, st.s.view, -.2, .02), function () {
+            S.mode = 'landing'; say('The grand landing', 'The music box below you, under the dome. Tap the screen to stay up here, or wait to be taken down to it.');
+            play([{ d: 3.2 }], function () { if (!S.auto) return; down(); });
+          });
+        });
+      }
+      function down() {
+        S.mode = 'anim';
+        play(pathKeys(st.s.view, st.Lt, -.15), function () {
+          S.mode = 'lower'; S.y = L.FL + L.EYE;
+          play(walkKeys(route(st.D), L.FL + L.EYE, -.05, .045), function () { arrived(); });
+        });
+      }
+      function arrived() { S.auto = false; S.aimOn = false; document.body.classList.remove('autowalk'); S.mode = 'lower'; play([{ yaw: faceBoxYaw(st.D), pitch: .05, d: .8 }]); say('At the dais', 'Tap the music box to climb its ladder onto the top, tap the brass wheel to wind it, or tap the floor to walk round.'); }
+      corridor();
     }
     function stopAuto() {
-      S.auto = false; S.q = null; document.body.classList.remove('autowalk');
+      S.auto = false; S.aimOn = false; S.q = null; document.body.classList.remove('autowalk');
       if (S.door > 0 && S.door < 1) { S.door = 1; B.doorPivot.rotation.y = -Math.PI / 2; }
+      if (S.mode === 'landing') { say('On the landing', 'Tap the floor or the music box to go down the stairs, or the doors behind you to go back up.'); return; }
       S.mode = 'lower'; S.y = L.FL + L.EYE;
-      say('Walking on your own', 'Tap the floor to walk, or tap the grand staircase to climb up to the music box.');
+      say('Walking on your own', 'Tap the floor to walk, or tap the grand staircase to climb up to the landing.');
     }
     function aimAtBox(dt) {
+      if (!S.aimOn) return;
       var ty = (B.box.yTop + B.box.yBot) / 2, dx = BC.x - S.x, dz = BC.z - S.z, k = Math.min(1, dt * 3.5);
       S.aimYaw = angLerp(S.aimYaw === undefined ? S.yaw : S.aimYaw, Math.atan2(dx, dz), k);
       S.aimPitch += (Math.max(-1.1, Math.min(.9, Math.atan2(ty - S.y, Math.hypot(dx, dz)))) - S.aimPitch) * k;
@@ -1262,27 +1263,52 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function goUp() {
       if (S.q) return;
-      var pts = route(toW(L.TXC, L.ST_BOT - .004)), STP = toW(L.TXC, L.ST_TOP + .005);
-      var keys = walkKeys(pts, L.FL + L.EYE, -.05);
-      keys.push({ yaw: L.ACC.turn, pitch: .35, d: .6 });
-      keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); } });
-      keys.push({ pitch: -.3, d: .5 });
-      say('Going up', 'Back up to the cellar.');
+      var st = B.stair;
+      function toHatch() {
+        var pts = [toW(L.TXC, L.ST_BOT - .004)], STP = toW(L.TXC, L.ST_TOP + .005);
+        var keys = walkKeys(pts, L.FL + L.EYE, -.05);
+        keys.push({ yaw: L.ACC.turn, pitch: .35, d: .6 });
+        keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); } });
+        keys.push({ pitch: -.3, d: .5 });
+        play(keys, function () { S.mode = 'cellar'; S.door = 0; B.doorPivot.rotation.y = 0; say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
+      }
+      say('Going up', 'Back up through the stair tower to the cellar.');
       leaveHall();
-      play(keys, function () { S.mode = 'cellar'; S.door = 0; B.doorPivot.rotation.y = 0; say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
+      if (S.mode === 'landing') { S.mode = 'anim'; play(pathKeys(st.s.view, 0, .05), function () { S.mode = 'lower'; S.y = L.FL + L.EYE; toHatch(); }); return; }
+      if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) { S.mode = 'lower'; toHatch(); return; }
+      S.mode = 'anim';
+      var f = st.at(st.Lt);
+      play(walkKeys(route(f), L.FL + L.EYE, -.05), function () { play(pathKeys(st.Lt, 0, .1), function () { S.mode = 'lower'; S.y = L.FL + L.EYE; toHatch(); }); });
     }
     function walkTo(p) {
       if (S.q) return;
       var here = toL(S.x, S.z).z, there = toL(p.x, p.z).z;
-      var beyond = hallOK(p.x, p.z) || there < DOOR_Z - .002;
-      if (S.door < 1 && here > DOOR_Z && beyond) {
+      if (S.door < 1 && here > DOOR_Z && there < DOOR_Z - .002) {
         var stop = tz(DOOR_Z + .011);
         play(walkKeys([stop], L.FL + L.EYE, -.02), function () { openDoor(function () { walkTo(p); }); });
         return;
       }
       var pts = route(p);
-      if (!pts.length) return;
+      if (!pts.length) { if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) toLanding(); return; }
       play(walkKeys(pts, L.FL + L.EYE, -.06));
+    }
+    // from the corridor up the tower onto the landing, or from the hall floor up the left arm
+    function toLanding(done) {
+      var st = B.stair, E = st.at(0);
+      S.mode = 'anim';
+      function fin() { S.mode = 'landing'; enterHall(); play([{ yaw: faceBoxYaw({ x: S.x, z: S.z }), pitch: -.35, d: .9 }]); say('The grand landing', 'Tap the floor or the music box to go down, or the doors behind you to go back up.'); done && done(); }
+      if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) {
+        var go = function () { play(walkKeys([tz(toL(E.x, E.z).z)], L.FL + L.EYE, .05, .05), function () { play(pathKeys(0, st.s.view, .1), fin); }); };
+        if (S.door < 1) { S.mode = 'lower'; play(walkKeys([tz(DOOR_Z + .011)], L.FL + L.EYE, -.02), function () { openDoor(function () { S.mode = 'anim'; go(); }); }); return; }
+        go(); return;
+      }
+      var f = st.at(st.Lt);
+      play(walkKeys(route(f), L.FL + L.EYE, -.04), function () { play(pathKeys(st.Lt, st.s.view, .15), fin); });
+    }
+    // down the left arm from the landing, then on across the floor
+    function fromLanding(then) {
+      var st = B.stair; S.mode = 'anim';
+      play(pathKeys(st.s.view, st.Lt, -.2), function () { S.mode = 'lower'; S.y = L.FL + L.EYE; then && then(); });
     }
     // ---------- the crane cage, the ramp, the platform ----------
     function dockCab() { return B.cabAt(cr.dock); }
@@ -1372,21 +1398,19 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function windByHand() {
       var c = new T.Vector3(); B.wheel.getWorldPosition(c); mbG.worldToLocal(c);
-      var near = (S.mode === 'ride' || S.mode === 'deck' || S.mode === 'lid') && Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z) < .07;
-      if (!near) { say(null, CRANE_ON ? 'That is the hand winding wheel. Ride the crane up beside it, or step out onto the platform near it, then tap it to wind the music box.' : 'That is the hand winding wheel. Climb the staircase and cross the bridge onto the music box, then tap it to wind it.'); return; }
+      var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = (S.mode === 'lower' && d < .06) || (S.mode === 'lid' && d < .075);
+      if (!near) {
+        if (S.mode === 'lower') { var po = B.stair.pedOut; play(walkKeys(route(po), L.FL + L.EYE, -.1), function () { play([{ yaw: Math.atan2(c.x - S.x, c.z - S.z), pitch: -.45, d: .6 }], windByHand); }); return; }
+        if (S.mode === 'landing') { fromLanding(windByHand); return; }
+        say(null, 'That is the hand winding wheel on the dais. Climb down off the box to reach it.'); return;
+      }
       if (S.wind) return;
       if (SPRING.wind > 0 && !SPRING.paused) { SPRING.paused = true; try { mbM.setRunning(false); } catch (e) { } MB.t0 = null; say('Paused', 'The music box stopped where it was. Tap the winding wheel again to carry on.'); return; }
       if (SPRING.wind >= .999) { SPRING.paused = false; MB.lastB = null; try { mbM.setRunning(true); } catch (e) { } say('Playing', 'It was already fully wound, so it carries on from where it stopped.'); return; }
-      var st = null; try { st = mbM.getState(); } catch (e) { }
       var w0 = SPRING.wind, w1 = Math.min(1, w0 + .25);   // a quarter of a full wind each time: one and a half turns
       S.wind = { t: 0, w0: w0, w1: w1, clicks: 0, ang0: -B.wheelSpin.rotation.z };
-      say('Winding by hand', w0 >= 1 ? 'The spring is already fully wound.' : 'Turning the winding wheel. Tap again to wind it more.');
+      say('Winding by hand', 'Turning the winding wheel. The chain under the floor turns the spring arbor. Tap again to wind it more.');
     }
-
-    // ---------- the music box playing in the hall ----------
-    // Every part turns from one running beat count that never wraps, so nothing snaps
-    // when a tune comes round again. The notes are played from the same clock.
-    var MB = { ok: false };
     function audio() { try { return (window.__snd && window.__snd.au) ? window.__snd.au() : null; } catch (e) { return null; } }
     function unlockAudio() { var a = audio(); if (a && a.state !== 'running') { try { a.resume(); } catch (e) { } } }
     // the three tunes: play one over and over, or play all three, shifting the cylinder over at the end of each turn
@@ -1573,10 +1597,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function enterHall() {
       if (S.inHall) return; S.inHall = true; document.body.classList.add('inhall');
-      say('The music box hall', CRANE_ON ? 'Tap the floor to walk around, or tap the crane cage beside the music box to ride it.' : 'Tap the floor to walk around, or tap the grand staircase to climb up and cross the bridge onto the music box.');
+      say('The music box hall', 'Tap the floor to walk round, tap the music box to climb onto it, or tap the brass wheel at the edge of the dais to wind it.');
       if (!EXPLORE && SPRING.wind < .02) SPRING.wind = 1;   // the basement and tour pages arrive with the box wound
       try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0 && !SPRING.paused); MB = { ok: false }; unlockAudio(); } catch (e) { }
-      if (SPRING.wind <= 0) say('The music box hall', 'It is quiet until you wind it. Climb the stairs, cross onto the box and turn the hand winding wheel.');
+      if (SPRING.wind <= 0) say('The music box hall', 'It is quiet until you wind it. Turn the brass wheel at the edge of the dais, or the gold key outside.');
     }
     function leaveHall() {
       if (!S.inHall) return; S.inHall = false;
@@ -1601,7 +1625,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       S.hatch = 1; S.hatchV = 0; S.door = 1; B.doorPivot.rotation.y = -Math.PI / 2;
       var c = topSpot(), eye = B.LIDY + L.EYE;
       S.mode = 'lid'; S.from = 'button'; S.x = c.x; S.z = Math.min(BC.z + B.HZ - .01, c.z + .03); S.y = eye;
-      if (!CRANE_ON) { S.from = 'bridge'; }
+      if (!CRANE_ON) { S.from = 'ladder'; }
       S.yaw = Math.PI; S.pitch = Math.atan2(c.y - eye, Math.max(.01, S.z - c.z));
       document.body.classList.remove('ride', 'atdeck', 'ondeck', 'fromcrane'); document.body.classList.add('ontop');
       enterHall();
@@ -1621,49 +1645,43 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       say('The comb up close', 'Each tooth rings at its own note. Pinch to zoom, drag to look along the comb.');
     }
     // up the grand staircase to the perch, a look down at the music box, then across the bridge onto its top
-    function stairKeys(st, up) {
-      var K = Math.max(8, Math.ceil(st.Lt / .007)), dur = Math.max(3, st.n * .42), keys = [];
-      for (var i = 1; i <= K; i++) {
-        var s = up ? st.Lt * i / K : st.Lt * (1 - i / K), p = st.at(s), yw = up ? Math.atan2(p.tx, p.tz) : Math.atan2(-p.tx, -p.tz);
-        keys.push({ x: p.x, z: p.z, y: st.yAt(s) + L.EYE, yaw: yw, pitch: up ? .12 : -.3, d: dur / K, lin: 1, steps: 1 });
-      }
-      return keys;
-    }
-    function climb(done) {
-      if (S.q || S.mode !== 'lower') return;
-      var st = B.stair, eyeT = st.topY + L.EYE, p0 = st.at(0);
-      var keys = walkKeys(route(st.M), L.FL + L.EYE, -.04);
-      keys.push({ yaw: Math.atan2(p0.tx, p0.tz), pitch: .3, d: .8 });
-      keys = keys.concat(stairKeys(st, true));
-      keys.push({ x: st.Pc.x, z: st.Pc.z, y: eyeT, pitch: -.25, d: .8, walk: 1 });
-      keys.push({ yaw: Math.atan2(st.db.x, st.db.z), pitch: -.5, d: 1.4 });
-      keys.push({ pitch: -.6, d: 1.6 });
-      keys.push({ x: st.T.x, z: st.T.z, y: eyeT, pitch: -.3, d: Math.max(.8, Math.hypot(st.T.x - st.Pc.x, st.T.z - st.Pc.z) / .03), walk: 1 });
-      keys.push({ x: st.onTop.x, z: st.onTop.z, y: eyeT, pitch: -.45, d: .7, walk: 1 });
-      say('The grand staircase', 'Up the staircase to the perch, then across the bridge to the top of the music box.');
+    function stairKeys() { return []; }
+    // up onto the top of the music box: across the floor to the dais, up its step, and up the brass ladder
+    function onBox(done) {
+      if (S.q) return;
+      if (S.mode === 'landing') { fromLanding(function () { onBox(done); }); return; }
+      if (S.mode !== 'lower') return;
+      var st = B.stair, eyeT = st.topY + L.EYE, eyeD = st.deckY + L.EYE;
+      var keys = walkKeys(route(st.Dend), L.FL + L.EYE, -.04);
+      keys.push({ x: st.entry.x, z: st.entry.z, y: eyeD, pitch: .05, d: 1.1, walk: 1 });
+      keys.push({ x: st.ladder.foot.x, z: st.ladder.foot.z, y: eyeD, pitch: .3, d: .7, walk: 1 });
+      keys.push({ x: st.ladder.top.x, z: st.ladder.top.z, y: eyeT, pitch: .1, d: 2.4, lin: 1, steps: 1 });
+      keys.push({ x: st.onTop.x, z: st.onTop.z, y: eyeT, pitch: -.45, d: .9, walk: 1 });
+      say('Up the ladder', 'Onto the dais and up the brass ladder to the top of the music box.');
       S.mode = 'anim';
       play(keys, function () {
-        S.mode = 'lid'; S.from = 'bridge'; document.body.classList.add('ontop');
-        say('On top of the music box', 'Tap anywhere on top to walk there. An invisible floor keeps you from falling into the works. Tap Get down to go back over the bridge.');
+        S.mode = 'lid'; S.from = 'ladder'; document.body.classList.add('ontop');
+        say('On top of the music box', 'Tap anywhere on top to walk there. An invisible floor keeps you from falling into the works. Tap Get down to climb back down.');
         done && done();
       });
     }
+    function climb(done) { toLanding(done); }
     function climbDown() {
-      var st = B.stair, eyeT = st.topY + L.EYE, back = { x: -st.db.x, z: -st.db.z };
-      var keys = [{ x: st.onTop.x, z: st.onTop.z, y: eyeT, pitch: -.1, d: Math.max(.4, Math.hypot(S.x - st.onTop.x, S.z - st.onTop.z) / .03), walk: 1 }];
-      keys.push({ x: st.T.x, z: st.T.z, y: eyeT, d: .6, walk: 1, pitch: -.1 });
-      keys.push({ x: st.Pc.x, z: st.Pc.z, y: eyeT, d: Math.max(.8, Math.hypot(st.T.x - st.Pc.x, st.T.z - st.Pc.z) / .03), walk: 1, pitch: -.15 });
-      var pt = st.at(st.Lt); keys.push({ x: pt.x, z: pt.z, y: eyeT, d: .6, walk: 1, pitch: -.35 });
-      keys = keys.concat(stairKeys(st, false));
-      keys.push({ x: st.M.x, z: st.M.z, y: L.FL + L.EYE, d: .6, walk: 1, pitch: -.05 });
-      keys.push({ yaw: faceBoxYaw(st.M), pitch: .15, d: .9 });
+      var st = B.stair, eyeT = st.topY + L.EYE, eyeD = st.deckY + L.EYE;
+      var keys = [{ x: st.onTop.x, z: st.onTop.z, y: eyeT, pitch: -.3, d: Math.max(.4, Math.hypot(S.x - st.onTop.x, S.z - st.onTop.z) / .03), walk: 1 }];
+      keys.push({ x: st.ladder.top.x, z: st.ladder.top.z, y: eyeT, pitch: -.5, d: .7, walk: 1 });
+      keys.push({ x: st.ladder.foot.x, z: st.ladder.foot.z, y: eyeD, pitch: -.2, d: 2.2, lin: 1, steps: 1 });
+      keys.push({ x: st.entry.x, z: st.entry.z, y: eyeD, pitch: -.1, d: .8, walk: 1 });
+      keys.push({ x: st.Dend.x, z: st.Dend.z, y: L.FL + L.EYE, pitch: 0, d: .9, walk: 1 });
+      keys.push({ yaw: faceBoxYaw(st.Dend), pitch: .1, d: .8 });
       S.mode = 'anim'; S.lidWalk = false;
-      say('Going down', 'Back over the bridge and down the grand staircase.');
-      play(keys, function () { S.mode = 'lower'; say('The music box hall', 'Tap the floor to walk, or tap the grand staircase to climb back up.'); });
+      say('Climbing down', 'Down the ladder and off the dais.');
+      play(keys, function () { S.mode = 'lower'; say('The music box hall', 'Tap the floor to walk, the music box to climb back up, or the staircase to go up to the landing.'); });
     }
     function getDown() {
       if (!CRANE_ON) {
         if (S.mode === 'comb') { S.x = B.stair.onTop.x; S.z = B.stair.onTop.z; S.y = B.stair.topY + L.EYE; S.mode = 'lid'; }
+        if (S.mode === 'landing') { fromLanding(function () { say('The music box hall', 'Tap the floor to walk, or the music box to climb onto it.'); }); return; }
         if (S.mode === 'anim' && S.lidWalk) { S.lidWalk = false; S.q = null; S.mode = 'lid'; }
         if (S.mode !== 'lid') return;
         document.body.classList.remove('ontop', 'ondeck', 'fromcrane');
@@ -1696,7 +1714,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (wasHall) {
         var bs = CRANE_ON ? boardSpot() : B.stair.footSpot; S.mode = 'lower'; S.x = bs.x; S.z = bs.z; S.y = L.FL + L.EYE; S.yaw = faceBoxYaw({ x: bs.x, z: bs.z }); S.pitch = .12;
         enterHall();
-        say('The music box hall', 'The music box is now ' + Math.round(k * 100) + '% of its first size. ' + (CRANE_ON ? 'The crane follows its new outline.' : 'The staircase and bridge now meet its new top.'));
+        say('The music box hall', 'The music box is now ' + Math.round(k * 100) + '% of its first size, and the dais, ladder and drive have changed to fit.');
       }
       V.dirty && V.dirty();
     }
@@ -1775,9 +1793,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var szVal = Math.round(boxK * 100);
     function szShow(v) {
       szVal = v; szV.textContent = v + '%'; szT.setAttribute('aria-valuenow', v);
-      var f = (v - 50) / 50; szK.style.left = 'calc(20px + (100% - 40px) * ' + f + ')'; szF.style.width = 'calc((100% - 40px) * ' + f + ')';
+      var f = (v - SZ.min * 100) / ((SZ.max - SZ.min) * 100); szK.style.left = 'calc(20px + (100% - 40px) * ' + f + ')'; szF.style.width = 'calc((100% - 40px) * ' + f + ')';
     }
-    function szAt(cx) { var b = szT.getBoundingClientRect(), f = Math.max(0, Math.min(1, (cx - b.left - 20) / Math.max(1, b.width - 40))); szShow(Math.round(50 + f * 50)); }
+    function szAt(cx) { var b = szT.getBoundingClientRect(), f = Math.max(0, Math.min(1, (cx - b.left - 20) / Math.max(1, b.width - 40))); szShow(Math.round(SZ.min * 100 + f * (SZ.max - SZ.min) * 100)); }
     function szDone() { szT.classList.remove('drag'); resizeBox(szVal / 100); }
     szShow(szVal);
     var szOpt = { passive: false };
@@ -1790,7 +1808,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       function mv(ev) { szAt(ev.clientX); } function up() { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); szDone(); }
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
     });
-    szT.addEventListener('keydown', function (e) { var d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -5 : 0; if (d) { e.preventDefault(); szShow(Math.max(50, Math.min(100, szVal + d))); resizeBox(szVal / 100); } });
+    szT.addEventListener('keydown', function (e) { var d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 5 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -5 : 0; if (d) { e.preventDefault(); szShow(Math.max(Math.round(SZ.min * 100), Math.min(Math.round(SZ.max * 100), szVal + d))); resizeBox(szVal / 100); } });
     szBox.addEventListener('touchstart', function (e) { e.stopPropagation(); if (e.target === szBox || e.target.closest('.szTop')) e.preventDefault(); }, szOpt);
     szBox.addEventListener('touchmove', function (e) { e.preventDefault(); e.stopPropagation(); }, szOpt);
     // ---------- seeing inside the music box from on top: slice it down from the top, or tap parts away ----------
@@ -1923,7 +1941,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       ray.setFromCamera(ndc, cam); ray.near = .001; ray.far = 2;
       if (S.mode === 'comb') return;
       if (S.auto) {
-        if (S.mode === 'anim') { say(null, 'Taking you up to the music box. Once you are on top, you can walk around on your own.'); return; }
+        if (S.mode === 'anim') { say(null, 'Taking you to the landing. Tap while you are on it, or once you are down on the floor, to look around on your own.'); return; }
         stopAuto(); return;
       }
       if (S.mode === 'cellar') {
@@ -1954,22 +1972,33 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         play(walkKeys(standRoute('deck', { x: q.x, z: q.z }), cr.DECKTOP + L.EYE, .05, .03), function () { S.mode = 'deck'; });
         return;
       }
+      var st = B.stair;
+      function inDais(p) { var ex = Math.abs(p.x - st.dais.x) / st.dais.a, ez = Math.abs(p.z - st.dais.z) / st.dais.b; return Math.pow(ex, st.dais.n) + Math.pow(ez, st.dais.n) < 1.05; }
+      if (S.mode === 'landing') {
+        var hl = ray.intersectObjects([st.exitProxy, B.hallFloor, B.deck, B.lid].concat(boxMeshes(), blockers), false)[0];
+        if (wheelHit && (!hl || wheelHit.distance <= hl.distance)) { windByHand(); return; }
+        if (!hl) return;
+        if (hl.object === st.exitProxy) { goUp(); return; }
+        var pl = HG.worldToLocal(hl.point.clone());
+        if (hl.object === B.lid || boxMeshes().indexOf(hl.object) >= 0) { onBox(); return; }
+        if (inDais(pl)) { fromLanding(function () { walkTo(st.D); }); return; }
+        if (pl.y > L.FL + .012) { say(null, 'Tap the floor or the music box to go down, or the doors behind you to go back up.'); return; }
+        fromLanding(function () { walkTo({ x: pl.x, z: pl.z }); });
+        return;
+      }
       if (S.mode !== 'lower') return;
-      var cand = [B.stairsProxy, B.cabProxy, B.doorProxy, B.tunFloor, B.hallFloor].concat(CRANE_ON ? [] : B.stair.proxies, boxMeshes(), B.scaf.children, blockers);
+      var cand = [B.stairsProxy, B.doorProxy, B.tunFloor, B.hallFloor, st.exitProxy, st.towerProxy, B.lid, B.deck].concat(st.proxies, boxMeshes(), blockers);
       var hits = ray.intersectObjects(cand, false);
       var hit = hits[0]; if (G.WALK_DEBUG) console.log('tap hit', hit && (hit.object.name || hit.object.geometry.type), S.mode, !!S.q);
       if (wheelHit && (!hit || wheelHit.distance <= hit.distance)) { windByHand(); return; }
       if (!hit) return;
-      if (CRANE_ON && hits.some(function (h) { return h.object === B.cabProxy; })) { if (crS.h <= L.FL + .002) board(); return; }
-      if (!CRANE_ON && (B.stair.proxies.indexOf(hit.object) >= 0 || hit.object.parent === B.stair.g)) { climb(); return; }
-      if (hit.object === B.stairsProxy || hit.object.userData.stairs) { goUp(); return; }
-      if (hit.object === B.doorProxy && S.door < 1) { walkTo(toW(L.TXC, -.09)); return; }
-      var o = hit.object;
-      if (B.scaf.children.indexOf(o) >= 0 || boxMeshes().indexOf(o) >= 0) {
-        say(null, CRANE_ON ? 'The music box stands on its steel beams. Tap the crane cage to ride up to it.' : 'The music box stands on its steel beams. Tap the grand staircase to climb up and cross the bridge onto it.');
-        return;
-      }
-      var p = HG.worldToLocal(hit.point.clone());
+      var o = hit.object, p = HG.worldToLocal(hit.point.clone());
+      if (st.proxies.indexOf(o) >= 0 || o === st.towerProxy || o === st.exitProxy) { toLanding(); return; }
+      if (o === B.stairsProxy || o.userData.stairs) { goUp(); return; }
+      if (o === B.doorProxy && S.door < 1) { walkTo(toW(L.TXC, -.09)); return; }
+      if (o === B.lid || boxMeshes().indexOf(o) >= 0) { onBox(); return; }
+      if (o === B.deck || inDais(p)) { walkTo(st.D); return; }
+      if (o.parent === st.g && p.y > L.FL + .012) { toLanding(); return; }
       walkTo({ x: p.x, z: p.z });
     }
 
@@ -2022,8 +2051,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         try {
           enter(); await wait(2200); if (me.stop) return;
           openHatch(); await wait(1700); if (me.stop) return;
-          goDown(); await until(function () { return S.auto || S.mode === 'lid'; }, 20000); if (me.stop) return;
-          await until(function () { return S.mode === 'lid' && idle() && !S.auto; }, 120000); await wait(600); if (me.stop) return;
+          goDown(); await until(function () { return S.auto; }, 20000); if (me.stop) return;
+          await until(function () { return !S.auto && idle() && S.mode === 'lower'; }, 180000); await wait(1500); if (me.stop) return;
+          onBox(); await until(function () { return S.mode === 'lid' && idle(); }, 40000); await wait(600); if (me.stop) return;
           var y0 = S.yaw, p0 = S.pitch; S.mode = 'anim';
           play([{ yaw: y0, pitch: Math.max(-1.2, p0 - .3), d: 3 }, { yaw: y0 + .5, pitch: -.95, d: 5 }, { yaw: y0 - .5, pitch: -.9, d: 7 }, { yaw: y0, pitch: p0, d: 4 }], function () { S.mode = 'lid'; });
           say('On top of the music box', 'Listen to how it rings in the hall, and watch the teeth lift and drop as the pins pass.');
@@ -2037,9 +2067,11 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       tour: tourWalk,
       down: function () { if (!S.on) tourWalk(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
-      climb: function (cb) { climb(cb); }, getDown: function () { getDown(); },
+      _wind: function () { windByHand(); }, _goUp: function () { goUp(); }, _toLanding: function (cb) { toLanding(cb); }, _fromLanding: function (cb) { fromLanding(cb); },
+      _route: function (a, b) { return hallRoute(a, b); }, _ok: function (x, z, m) { return hallOK(x, z, m); }, _segOK: function (a, b) { return segOK(a, b); },
+      climb: function (cb) { climb(cb); }, onBox: function (cb) { onBox(cb); }, getDown: function () { getDown(); },
       info: function () { return { mode: S.mode, x: S.x, y: S.y, z: S.z, stair: B.stair, inHall: S.inHall, boxK: boxK, TOP: cr.TOP, DECK: cr.DECKTOP, a0: cr.a0, a1: cr.a1, box: B.box }; },
-      stopTour: function () { if (TOUR) TOUR.stop = true; if (S.auto && S.mode !== 'anim') stopAuto(); if (S.mode === 'anim' && S.y > B.LIDY) { S.q = null; S.mode = 'lid'; } },
+      stopTour: function () { if (TOUR) TOUR.stop = true; if (S.auto && S.mode !== 'anim') stopAuto(); if (S.mode === 'anim' && S.y > B.LIDY) { S.q = null; S.mode = 'lid'; } if (S.mode === 'anim') { S.auto = false; } },
       step: function (dt) {
         dt = Math.min(.05, dt || .016); S.t += dt;
         if (S.hatchV) { S.hatch = Math.min(1, S.hatch + dt / 1.1); if (S.hatch >= 1) S.hatchV = 0; }
