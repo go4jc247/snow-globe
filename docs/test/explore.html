@@ -6485,72 +6485,85 @@ three/build/three.module.js:
   setInterval(function () { var on = inCellar(); if (b.hidden === on) b.hidden = !on; }, 400);
 })();
 </script><script>/* The explore version: starts with the wrapped gift, no tour, almost nothing on screen.
-   You tap things in the scene: the gift to open it, the door to go inside, the globe to shake it.
-   A small remote by the table holds the lights, the key and the fly-around. */
+   Tap a thing to use it. If a thing can do only one thing, the tap just does it.
+   If it can do several, a small chooser opens beside your finger with one button for each. */
 (function () {
   var css = document.createElement('style');
   css.textContent = [
-    // the app's floating buttons: their jobs move to taps in the scene and to the remote
+    // the app's floating buttons: their jobs move to taps on things in the scene
     '#bar,#row,#music,#door,#lamp,#nextDay,#allNotes,#wrap,#deco,#tourUI,#tourChoice,#tourFade,#tourTap{display:none!important}',
-    // in the cut-open view below the cellar: no mode buttons, no place list, no instructions over the picture
     'body.walk #places,body.walk #v3bar .r,body.walk #v3head p{display:none!important}',
     '#v3bar .r,#places{display:none!important}',
-    '#xRemote{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:70;width:34px;height:64px;border-radius:10px;border:1px solid #3b2f22;background:linear-gradient(#2d2620,#15110d);box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);padding:0;touch-action:manipulation}',
-    '#xRemote i{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;display:block}',
-    '#xRemote i:nth-child(1){top:7px;width:8px;height:8px;background:#c83b2a;box-shadow:0 0 5px #c83b2a}',
-    '#xRemote i:nth-child(2){top:22px;width:14px;height:14px;background:#6d5c48}',
-    '#xRemote i:nth-child(3){top:42px;width:10px;height:10px;background:#4e4234}',
-    '#xPanel{position:fixed;left:calc(env(safe-area-inset-left,0px) + 56px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:71;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:rgba(22,17,12,.94);border:1px solid #5a4630}',
-    '#xPanel[hidden]{display:none!important}',
-    '#xPanel button{min-height:44px;min-width:170px;padding:8px 14px;border-radius:12px;border:1px solid #6b5636;background:#2a2118;color:#f3e2c6;font:600 15px system-ui,sans-serif;text-align:left}',
-    'body.walk #xRemote,body.walk #xPanel{display:none!important}'
+    'body.xAsk #ask{opacity:0;pointer-events:none}',
+    '#xPick{position:fixed;z-index:72;display:flex;flex-direction:column;gap:6px;padding:7px;border-radius:14px;background:rgba(22,17,12,.9);border:1px solid #5a4630;box-shadow:0 4px 14px rgba(0,0,0,.45);touch-action:manipulation}',
+    '#xPick[hidden]{display:none!important}',
+    '#xPick button{min-height:42px;min-width:150px;padding:7px 14px;border-radius:10px;border:1px solid #6b5636;background:#2a2118;color:#f3e2c6;font:600 15px system-ui,sans-serif;text-align:left}',
+    'body.walk #xPick{display:none!important}'
   ].join('');
   document.head.appendChild(css);
   function $(id) { return document.getElementById(id); }
   function D() { return window.dbg; }
-  function shown(id) { var b = $(id); return !!(b && !b.hidden); }   // what the app itself would show, before this page hides it
+  function shown(id) { var b = $(id); return !!(b && !b.hidden); }   // what the app itself would offer, before this page hides its button
   function press(id) { var b = $(id); if (b) { b.click(); return true; } return false; }
+  function label(id, fallback) { var b = $(id); var t = b && (b.textContent || '').trim(); return t || fallback; }
 
-  // ---- the remote ----
-  var rem = document.createElement('button'); rem.type = 'button'; rem.id = 'xRemote'; rem.className = 'v'; rem.setAttribute('aria-label', 'Remote'); rem.innerHTML = '<i></i><i></i><i></i>';
-  var pan = document.createElement('div'); pan.id = 'xPanel'; pan.className = 'v'; pan.hidden = true;
-  function item(label, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = function (e) { e.stopPropagation(); fn(); setTimeout(sync, 300); }; pan.appendChild(b); return b; }
-  var bLights = item('Dim the room', function () { press('dim'); });
-  var bHouse = item('House lights', function () { press('lamp'); });
-  var bKey = item('Wind the key', function () { try { D().music(); } catch (e) { } });
-  var bFly = item('Fly around', function () { press('fly'); pan.hidden = true; });
-  function sync() {
-    var d = $('dim'); if (d) bLights.textContent = d.textContent || 'Dim the room';
-    var l = $('lamp'); bHouse.hidden = !l || l.hidden; if (l) bHouse.textContent = l.textContent || 'House lights';
-    var m = $('music'); bKey.textContent = m && !m.hidden ? (m.textContent || 'Stop the music') : 'Wind the key';
-    bFly.hidden = !shown('fly');
+  // ---- the little chooser that opens beside your finger ----
+  var pick = document.createElement('div'); pick.id = 'xPick'; pick.className = 'v'; pick.hidden = true; document.body.appendChild(pick);
+  function closePick() { pick.hidden = true; pick.innerHTML = ''; }
+  function offer(x, y, opts) {
+    opts = opts.filter(Boolean);
+    if (!opts.length) return;
+    if (opts.length === 1) { opts[0].fn(); return; }   // only one thing to do: just do it
+    pick.innerHTML = '';
+    opts.forEach(function (o) { var b = document.createElement('button'); b.type = 'button'; b.textContent = o.t; b.onclick = function (e) { e.stopPropagation(); closePick(); o.fn(); }; pick.appendChild(b); });
+    pick.hidden = false;
+    var w = pick.offsetWidth || 170, h = pick.offsetHeight || opts.length * 48 + 14;
+    pick.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px';
+    pick.style.top = Math.max(8, Math.min(innerHeight - h - 24, y + 18)) + 'px';
   }
-  rem.onclick = function (e) { e.stopPropagation(); pan.hidden = !pan.hidden; sync(); };
-  document.body.appendChild(rem); document.body.appendChild(pan);
-  document.addEventListener('pointerdown', function (e) { if (!pan.hidden && !pan.contains(e.target) && e.target !== rem) pan.hidden = true; }, true);
-  rem.hidden = true;   // the remote waits until the globe has loaded
-  setInterval(function () { var gift = shown('open'); rem.hidden = gift || !window.ready3; if (rem.hidden) pan.hidden = true; }, 500);
+  document.addEventListener('pointerdown', function (e) { if (!pick.hidden && !pick.contains(e.target)) closePick(); }, true);
 
-  // ---- taps in the scene ----
+  // ---- what each thing offers ----
+  function goInside() {
+    if (shown('enter')) press('enter'); else { try { D().tapDoor(); } catch (x) { } }
+    document.body.classList.add('xAsk');   // knocking asks whether to go in; tapping the door already said yes
+    var t0 = performance.now();
+    (function look() { if (shown('askGo')) { press('askGo'); document.body.classList.remove('xAsk'); return; } if (performance.now() - t0 < 6000) setTimeout(look, 120); else document.body.classList.remove('xAsk'); })();
+  }
+  function playing() { try { var s = D().snd(); return !!(s && s.play); } catch (x) { return false; } }
+  var KEY = function () { return { t: playing() ? 'Stop the music' : 'Wind the key', fn: function () { try { D().music(); } catch (x) { } } }; };
+  var SHAKE = function () { return shown('go') ? { t: label('go', 'Shake it'), fn: function () { press('go'); } } : null; };
+  var FLY = function () { return shown('fly') ? { t: label('fly', 'Fly around'), fn: function () { press('fly'); } } : null; };
+  var INSIDE = function () { return (shown('enter') || shown('door')) ? { t: 'Go inside', fn: goInside } : null; };
+  var DIM = function () { return $('dim') ? { t: label('dim', 'Dim the room'), fn: function () { press('dim'); } } : null; };
+  var LAMP = function () { return shown('lamp') ? { t: label('lamp', 'House lights'), fn: function () { press('lamp'); } } : null; };
+
+  // ---- finding what was tapped, on screen ----
+  function toScreen(v) { return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; }
+  function globeRect() {
+    try {
+      var b = D().box3(D().globe), cam = D().cam, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (var i = 0; i < 8; i++) { var p = b.min.clone(); p.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z); var s = toScreen(p.project(cam)); x0 = Math.min(x0, s[0]); y0 = Math.min(y0, s[1]); x1 = Math.max(x1, s[0]); y1 = Math.max(y1, s[1]); }
+      return [x0, y0, x1, y1];
+    } catch (x) { return null; }
+  }
   var down = null;
-  document.addEventListener('pointerdown', function (e) { if (e.target && e.target.tagName === 'CANVAS') down = { x: e.clientX, y: e.clientY, t: performance.now() }; else down = null; }, true);
+  document.addEventListener('pointerdown', function (e) { down = e.target && e.target.tagName === 'CANVAS' ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
   document.addEventListener('pointerup', function (e) {
     var d = down; down = null; if (!d || e.target.tagName !== 'CANVAS') return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 9 || performance.now() - d.t > 450) return;   // a drag turns the view
     if (document.body.classList.contains('walk') || window.viewReady) return;   // the walk below the cellar has its own taps
+    if (!window.ready3) return;
+    var x = e.clientX, y = e.clientY;
     if (shown('open')) { press('open'); return; }   // the wrapped gift: tap it to open it
-    var inside = 0; try { inside = D().inside(); } catch (x) { }
-    if (inside >= 1) return;   // inside the house the app already answers taps on things
-    var nearDoor = false; try { var p = D().leaf(); nearDoor = Math.hypot(p[0] - e.clientX, p[1] - e.clientY) < Math.max(60, innerWidth * .12); } catch (x) { }
-    if (nearDoor && (shown('enter') || shown('door'))) { if (!press('enter')) press('door'); goInWhenAsked(); return; }
-    if (nearDoor) { try { D().tapDoor(); } catch (x) { } goInWhenAsked(); return; }
-    if (shown('go')) press('go');   // anywhere else on the globe: give it a shake
+    var inside = 0; try { inside = D().inside(); } catch (q) { }
+    if (inside > 0) return;   // inside the house the app already answers taps on things
+    var R = Math.max(46, innerWidth * .09);
+    try { var k = toScreen(D().key()); if (k[2] < 1 && Math.hypot(k[0] - x, k[1] - y) < R) { offer(x, y, [KEY()]); return; } } catch (q) { }
+    try { var p = D().leaf(); if (Math.hypot(p[0] - x, p[1] - y) < R) { offer(x, y, [INSIDE() || { t: 'Go inside', fn: goInside }]); return; } } catch (q) { }
+    var g = globeRect();
+    if (g && x > g[0] && x < g[2] && y > g[1] && y < g[3]) { offer(x, y, [SHAKE(), INSIDE(), KEY(), FLY()]); return; }
+    offer(x, y, [DIM(), LAMP(), FLY()]);   // the table and the room around it
   }, true);
-  function goInWhenAsked() {   // knocking asks whether to go in; tapping the door already said yes
-    var t0 = performance.now();
-    (function look() { if (shown('askGo')) { press('askGo'); return; } if (performance.now() - t0 < 6000) setTimeout(look, 120); })();
-  }
-  // the question that knocking brings up stays out of sight, since tapping the door answers it
-  var css2 = document.createElement('style'); css2.textContent = '#ask{opacity:0;pointer-events:none}'; document.head.appendChild(css2);
 })();
 </script><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("test-sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));</script></body></html>
