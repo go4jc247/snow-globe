@@ -6584,7 +6584,7 @@ three/build/three.module.js:
 })();
 </script><script>/* How the music box sounds depends on where you listen from.
    Every sound the page makes passes through one small room chain: a volume, a muffle (low-pass), a treble
-   control and a room echo. Each place has its own starting settings, and a little helper lets you tune them. */
+   control and a room echo. Each place has its own fixed settings, tuned by John. */
 (function () {
   var PLACES = [
     ['outside', 'Outside the globe', 'The box sits in the wooden base; you hear it in the room around it.'],
@@ -6604,7 +6604,6 @@ three/build/three.module.js:
   var KEY = 'globe.sound.rooms';
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   var SET = copy(DEF);
-  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in saved) if (SET[k]) for (var f in saved[k]) if (typeof saved[k][f] === 'number') SET[k][f] = saved[k][f]; } catch (e) { }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(SET)); } catch (e) { } }
 
   // ---- the room chain, put between the page's sound and the speaker ----
@@ -6651,63 +6650,6 @@ three/build/three.module.js:
   }
   setInterval(function () { var p = where(); if (p !== place) { place = p; apply(); paint(); } }, 250);
 
-  // ---- the little helper ----
-  var css = document.createElement('style');
-  css.textContent = [
-    '#xSnd{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:90;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,235,200,.35);background:rgba(20,15,10,.35);color:rgba(255,235,200,.75);font:16px/28px system-ui,sans-serif;padding:0;text-align:center;touch-action:manipulation}',
-    '#xSndP{position:fixed;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 46px);z-index:91;width:min(300px,calc(100vw - 20px));max-height:calc(100vh - 70px);overflow:auto;padding:12px;border-radius:16px;background:rgba(22,17,12,.95);border:1px solid #5a4630;color:#f3e2c6;font:14px system-ui,sans-serif;touch-action:pan-y;overscroll-behavior:contain}',
-    '#xSndP[hidden]{display:none!important}',
-    '#xSndP h3{margin:0 0 2px;font-size:15px}#xSndP p{margin:0 0 10px;opacity:.75;font-size:12.5px}',
-    '#xSndP select{width:100%;min-height:38px;margin:0 0 10px;border-radius:10px;background:#2a2118;color:#f3e2c6;border:1px solid #6b5636;font:600 14px system-ui,sans-serif}',
-    '#xSndP label{display:block;margin:0 0 9px}#xSndP label span{display:flex;justify-content:space-between;font-size:12.5px;opacity:.85}',
-    '#xSndP input[type=range]{width:100%;height:30px;accent-color:#e2b85a;touch-action:none}',
-    '#xSndP .row{display:flex;gap:8px;margin-top:6px}#xSndP .row button{flex:1;min-height:38px;border-radius:10px;border:1px solid #6b5636;background:#2a2118;color:#f3e2c6;font:600 13px system-ui,sans-serif}'
-  ].join('');
-  document.head.appendChild(css);
-  var btn = document.createElement('button'); btn.type = 'button'; btn.id = 'xSnd'; btn.className = 'v'; btn.setAttribute('aria-label', 'Sound in each room'); btn.textContent = '\u266A';
-  var pan = document.createElement('div'); pan.id = 'xSndP'; pan.className = 'v'; pan.hidden = true;
-  var SL = [
-    ['vol', 'Volume', 0, 1.5, .01, function (v) { return Math.round(v * 100) + '%'; }],
-    ['cut', 'Muffled \u2194 clear', 0, 1, .001, function (v) { return v < 1000 ? Math.round(v) + ' Hz' : (v / 1000).toFixed(1) + ' kHz'; }],
-    ['treb', 'Treble', -12, 6, .5, function (v) { return (v > 0 ? '+' : '') + v + ' dB'; }],
-    ['wet', 'Echo amount', 0, 1, .01, function (v) { return Math.round(v * 100) + '%'; }],
-    ['len', 'Echo length', .3, 4, .1, function (v) { return v.toFixed(1) + ' s'; }]
-  ];
-  var CUT0 = 500, CUT1 = 18000;   // the muffle slider runs on a log scale
-  function cutTo(u) { return CUT0 * Math.pow(CUT1 / CUT0, u); }
-  function cutFrom(v) { return Math.log(v / CUT0) / Math.log(CUT1 / CUT0); }
-  pan.innerHTML = '<h3>Sound in each room</h3><p id="xSndNow"></p><select id="xSndSel">' + PLACES.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select><p id="xSndWhy"></p>' +
-    SL.map(function (s) { return '<label><span><b>' + s[1] + '</b><i id="xSv_' + s[0] + '"></i></span><input type="range" id="xS_' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '"></label>'; }).join('') +
-    '<div class="row"><button type="button" id="xSndReset">Reset this room</button><button type="button" id="xSndCopy">Copy settings</button></div>';
-  document.body.appendChild(btn); document.body.appendChild(pan);
-  ['pointerdown', 'pointerup', 'touchstart', 'touchmove', 'click'].forEach(function (ev) { pan.addEventListener(ev, function (e) { e.stopPropagation(); }); btn.addEventListener(ev, function (e) { e.stopPropagation(); }); });
-  function sel() { return $('xSndSel').value; }
-  function paint() {
-    var nm = PLACES.filter(function (p) { return p[0] === place; })[0];
-    if ($('xSndNow')) $('xSndNow').textContent = 'You are listening ' + (nm ? nm[1].charAt(0).toLowerCase() + nm[1].slice(1) : '') + '.';
-    if (pan.hidden) return;
-    var k = sel(), s = SET[k], w = PLACES.filter(function (p) { return p[0] === k; })[0];
-    $('xSndWhy').textContent = w ? w[2] : '';
-    SL.forEach(function (d) { var v = s[d[0]]; $('xS_' + d[0]).value = d[0] === 'cut' ? cutFrom(v) : v; $('xSv_' + d[0]).textContent = d[5](v); });
-  }
-  SL.forEach(function (d) {
-    $('xS_' + d[0]).addEventListener('input', function (e) {
-      var v = +e.target.value; if (d[0] === 'cut') v = Math.round(cutTo(v));
-      SET[sel()][d[0]] = v; $('xSv_' + d[0]).textContent = d[5](v); save(); apply();
-    });
-  });
-  $('xSndSel').onchange = function () { preview = sel() === place ? null : sel(); apply(); paint(); };   // hear the room you are tuning
-  $('xSndReset').onclick = function () { var k = sel(); SET[k] = copy(DEF[k]); save(); apply(); paint(); };
-  $('xSndCopy').onclick = function () {
-    var txt = JSON.stringify(SET);
-    var done = function () { $('xSndCopy').textContent = 'Copied'; setTimeout(function () { $('xSndCopy').textContent = 'Copy settings'; }, 1500); };
-    try { navigator.clipboard.writeText(txt).then(done, function () { prompt('Copy these settings', txt); }); } catch (e) { prompt('Copy these settings', txt); }
-  };
-  btn.onclick = function () {
-    pan.hidden = !pan.hidden;
-    if (!pan.hidden) { $('xSndSel').value = place; preview = null; paint(); } else { preview = null; apply(); }
-    try { window.dbg && dbg.audio(); } catch (e) { }
-  };
-  paint();
+  function paint() { }   // the tuning helper is off; the version with it is kept as rooms.helper.js
 })();
 </script><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("test-sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));</script></body></html>
