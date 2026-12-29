@@ -974,12 +974,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
 
   // ---------- browser side: walking, taps, the crane ride ----------
   G.walkInit = function () {
-    try { start(); } catch (e) { console.error('walk init failed', e); }
+    if (G.__walkOn) return; G.__walkOn = true;   // only once, however many ways it is called
+    try { start(); } catch (e) { G.__walkOn = false; console.error('walk init failed', e); }
   };
 
   function start() {
     var V = G.V, T = V && V.T, mbG = G.mbG, mbM = G.mbM, mbP = G.mbP;
-    if (!V || !T || !mbG || !mbM || !mbP) { console.warn('walk: viewer not ready'); return; }
+    if (!V || !T || !mbG || !mbM || !mbP) { G.__walkOn = false; console.warn('walk: viewer not ready'); return; }
     var cam = V.cam, ctl = V.ctl, root = document.getElementById('v3');
 
     // music box size in the cellar frame
@@ -1933,6 +1934,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     G.WK = {
       get on() { return S.on; },
       tour: tourWalk,
+      down: function () { if (!S.on) tourWalk(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
       climb: function (cb) { climb(cb); }, getDown: function () { getDown(); },
       info: function () { return { mode: S.mode, x: S.x, y: S.y, z: S.z, stair: B.stair, inHall: S.inHall, boxK: boxK, TOP: cr.TOP, DECK: cr.DECKTOP, a0: cr.a0, a1: cr.a1, box: B.box }; },
@@ -6421,4 +6423,33 @@ three/build/three.module.js:
    * SPDX-License-Identifier: MIT
    *)
 */
-</script><script>(function w(){if(!window.ready3)return setTimeout(w,60);setTimeout(()=>{dbg.run(.6);dbg.bedNow(1,1);dbg.setLvl(1);dbg.draw();view3d();window.walkInit&&walkInit();window.viewReady=true},30)})()</script><script>(function t(){if(!window.viewReady)return setTimeout(t,200);var p=document.getElementById("places");if(!p||document.getElementById("tourLink"))return;var b=document.createElement("button");b.type="button";b.id="tourLink";b.className="walkgo";b.textContent="Play the tour";b.onclick=function(){location.href="tour.html?tour=1"};p.insertBefore(b,p.firstChild)})()</script><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("test-sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));</script></body></html>
+</script><script>(function w(){if(!window.ready3)return setTimeout(w,60);setTimeout(()=>{dbg.run(.6);dbg.bedNow(1,1);dbg.setLvl(1);dbg.draw();view3d();window.walkInit&&walkInit();window.viewReady=true},30)})()</script><script>(function t(){if(!window.viewReady)return setTimeout(t,200);var p=document.getElementById("places");if(!p||document.getElementById("tourLink"))return;var b=document.createElement("button");b.type="button";b.id="tourLink";b.className="walkgo";b.textContent="Play the tour";b.onclick=function(){location.href="tour.html?tour=1"};p.insertBefore(b,p.firstChild)})()</script><script>/* The house's own cellar and the music box level below it: the hatch, its stairs and the crew corridor are
+   drawn in the cut-open view of the base. While you stand in the house's cellar, a button takes you there,
+   opens the hatch and walks you down to the music box. */
+(function () {
+  var b = document.createElement('button'); b.type = 'button'; b.id = 'hatchGo'; b.className = 'v'; b.hidden = true;
+  b.textContent = 'Go down the hatch to the music box';
+  var st = document.createElement('style');
+  st.textContent = '#hatchGo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 86px);z-index:60;min-height:48px;padding:10px 20px;border-radius:24px;border:1px solid #d9a640;background:rgba(32,24,14,.92);color:#f3e2c6;font:600 16px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.45)}#hatchGo[hidden]{display:none!important}body.touring #hatchGo{display:none!important}';
+  document.head.appendChild(st); document.body.appendChild(b);
+  function D() { return window.dbg; }
+  function inCellar() { try { return !window.viewReady && !document.body.classList.contains('up') && D() && D().lvl() === 1 && !D().climb(); } catch (e) { return false; } }
+  window.hatchDown = function (then) {
+    b.hidden = true;
+    try { D().draw(); } catch (e) { }
+    window.hold = true; document.body.classList.add('up');
+    try { view3d(); } catch (e) { console.error('hatch: 3D view', e); }
+    try { window.walkInit && walkInit(); } catch (e) { console.error('hatch: walk', e); }
+    window.viewReady = true;
+    var tries = 0;
+    (function go() {
+      if (window.WK && WK.tour) { if (then) WK.tour(then); else WK.down(); return; }
+      if (++tries > 40) { console.warn('hatch: walk not ready'); if (then) then(); return; }
+      try { window.walkInit && walkInit(); } catch (e) { }
+      setTimeout(go, 150);
+    })();
+  };
+  b.addEventListener('click', function () { window.hatchDown(); });
+  setInterval(function () { var on = inCellar(); if (b.hidden === on) b.hidden = !on; }, 400);
+})();
+</script><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("test-sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));</script></body></html>
