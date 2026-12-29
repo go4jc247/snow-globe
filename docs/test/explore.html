@@ -6534,7 +6534,8 @@ three/build/three.module.js:
   var KEY = function () { return { t: playing() ? 'Stop the music' : 'Wind the key', fn: function () { try { D().music(); } catch (x) { } } }; };
   var SHAKE = function () { return shown('go') ? { t: label('go', 'Shake it'), fn: function () { press('go'); } } : null; };
   var FLY = function () { return shown('fly') ? { t: label('fly', 'Fly around'), fn: function () { press('fly'); } } : null; };
-  var INSIDE = function () { return (shown('enter') || shown('door')) ? { t: 'Go inside', fn: goInside } : null; };
+  var INSIDE = function () { return shown('enter') ? { t: label('enter', 'Go inside'), fn: goInside } : null; };
+  var OPEN = function () { return shown('door') ? { t: label('door', 'Open the door'), fn: function () { press('door'); } } : null; };
   var DIM = function () { return $('dim') ? { t: label('dim', 'Dim the room'), fn: function () { press('dim'); } } : null; };
   var LAMP = function () { return shown('lamp') ? { t: label('lamp', 'House lights'), fn: function () { press('lamp'); } } : null; };
 
@@ -6562,8 +6563,8 @@ three/build/three.module.js:
     try { var k = toScreen(D().key()); if (k[2] < 1 && Math.hypot(k[0] - x, k[1] - y) < R) { offer(x, y, [KEY()]); return; } } catch (q) { }
     try { var p = D().leaf(); if (Math.hypot(p[0] - x, p[1] - y) < R) { offer(x, y, [INSIDE() || { t: 'Go inside', fn: goInside }]); return; } } catch (q) { }
     var g = globeRect();
-    if (g && x > g[0] && x < g[2] && y > g[1] && y < g[3]) { offer(x, y, [SHAKE(), INSIDE(), KEY(), FLY()]); return; }
-    offer(x, y, [DIM(), LAMP(), FLY()]);   // the table and the room around it
+    if (g && x > g[0] && x < g[2] && y > g[1] && y < g[3]) { offer(x, y, [SHAKE(), FLY(), OPEN(), INSIDE(), LAMP(), KEY()]); return; }
+    offer(x, y, [DIM()]);   // the table and the room around it: dim or brighten the room's lights
   }, true);
 })();
 </script><script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("test-sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));</script></body></html>
