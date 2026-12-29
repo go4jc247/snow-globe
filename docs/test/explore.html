@@ -6587,7 +6587,6 @@ three/build/three.module.js:
    control and a room echo. Each place has its own starting settings, and a little helper lets you tune them. */
 (function () {
   var PLACES = [
-    ['gift', 'In the gift box', 'Wrapped up: paper and cardboard soak up the treble.'],
     ['outside', 'Outside the globe', 'The box sits in the wooden base; you hear it in the room around it.'],
     ['house', 'Inside the house', 'The box is under the floor, so it comes up through the wood, soft and close.'],
     ['cellar', 'In the cellar', 'Nearer the box, in a small stone room with a short echo.'],
@@ -6595,12 +6594,12 @@ three/build/three.module.js:
     ['hall', 'In the music box room', 'Right beside it in the tall hall: bright, full and echoing.']
   ];
   var DEF = {
-    gift:    { vol: .8,  cut: 1200,  treb: -6, wet: .08, len: .5 },
-    outside: { vol: 1,   cut: 7000,  treb: 0,  wet: .22, len: 1.3 },
-    house:   { vol: .9,  cut: 2200,  treb: -4, wet: .12, len: .7 },
-    cellar:  { vol: 1,   cut: 3800,  treb: -2, wet: .3,  len: 1.5 },
-    tunnel:  { vol: .85, cut: 2600,  treb: -3, wet: .5,  len: 2.4 },
-    hall:    { vol: 1.1, cut: 18000, treb: 3,  wet: .42, len: 3 }
+    // John's own tuning, Dec 29
+    outside: { vol: 1,    cut: 7000,  treb: 0,    wet: .22, len: 1.3 },
+    house:   { vol: .9,   cut: 2200,  treb: -4,   wet: .12, len: .7 },
+    cellar:  { vol: .67,  cut: 2127,  treb: -7.5, wet: .49, len: 3.3 },
+    tunnel:  { vol: 1.36, cut: 1791,  treb: -3,   wet: .62, len: 3.1 },
+    hall:    { vol: 1.25, cut: 18000, treb: 3,    wet: .78, len: 3.5 }
   };
   var KEY = 'globe.sound.rooms';
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -6647,7 +6646,6 @@ three/build/three.module.js:
   function where() {
     var D = window.dbg;
     if (window.viewReady || document.body.classList.contains('up')) { try { return window.WK && WK.info().inHall ? 'hall' : 'tunnel'; } catch (e) { return 'tunnel'; } }
-    try { if (shown('open') || (D.TH() && D.TH().gift)) return 'gift'; } catch (e) { }
     try { if (D.inside() > .5) return D.lvl() >= 1 ? 'cellar' : 'house'; } catch (e) { }
     return 'outside';
   }
