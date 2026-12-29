@@ -571,7 +571,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var domeM = new T.MeshBasicMaterial({ map: X.dome, side: T.BackSide, toneMapped: false }); domeM.clippingPlanes = clip;
     var dome = new T.Mesh(new T.SphereGeometry(Rs, 64, 10, 0, Math.PI * 2, 0, thL), domeM); dome.position.set(BCx, CEIL + dh - Rs, BCz); HG.add(dome);
     // gallery around the outer wall at cellar level
-    var galIn = .252, galY = -.0935;
+    var galIn = .252, galY = -.0705;   // high enough that the key's shaft runs underneath it, not through its railing
     add(sector(T, galIn, RO, -HA, HA, galY, .03, 90, 4), basic({ map: X.plank }), hallL, hallAmb);
     add(sector(T, galIn, RO, -HA, HA, galY - .004, .03, 90, 4), basic({ map: X.plaster }), hallL, hallAmb);
     add(arcWall(T, galIn, -HA, HA, galY - .004, galY, .035, .004, 90, 1), gildR, hallL, hallAmb);
@@ -730,9 +730,11 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           // a hanger bearing halfway between the wall and the gearbox, hung from the ceiling on a steel rod
           var Mh = W0.clone().lerp(shA, .5);
           var pb = new T.Mesh(new T.CylinderGeometry(.0042, .0042, .005, 22), bronze); pb.quaternion.copy(qd); pb.position.copy(Mh); HG.add(pb);
+          // a drop hanger: the bearing is clamped in a yoke on two legs that spread to a plate bolted to the ceiling, so it can't swing or turn
+          var sdv = new T.Vector3(-dir.z, 0, dir.x).normalize();
           var yoke = new T.Mesh(new T.BoxGeometry(.0016, .0062, .0016), ironS); yoke.position.set(Mh.x, Mh.y + .0045, Mh.z); HG.add(yoke);
-          HG.add(rod(T, [Mh.x, Mh.y + .0075, Mh.z], [Mh.x, CEIL - .0002, Mh.z], .0006, ironS, 6));
-          var cp = new T.Mesh(new T.CylinderGeometry(.0028, .0028, .0008, 16), ironS); cp.position.set(Mh.x, CEIL - .0004, Mh.z); HG.add(cp);
+          [-1, 1].forEach(function (sg) { HG.add(rod(T, [Mh.x, Mh.y + .0075, Mh.z], [Mh.x + sdv.x * .012 * sg, CEIL - .0006, Mh.z + sdv.z * .012 * sg], .0006, ironS, 6)); });
+          var cp = new T.Mesh(new T.BoxGeometry(.004, .0008, .004), ironS); cp.scale.set(1, 1, 1); cp.position.set(Mh.x, CEIL - .0004, Mh.z); cp.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), new T.Vector3(dir.x, 0, dir.z).normalize()); cp.scale.x = 7; HG.add(cp);
         }
         // a right-angle gearbox (a pair of bevel gears inside) at each corner of the drive, each hung from the ceiling
         var corners = DRV.over ? [DRV.end, DRV.Q2, DRV.Q3] : [shA];
@@ -743,6 +745,23 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         });
         var hangAt = DRV.over ? DRV.Q2.clone().lerp(DRV.Q3, .5) : shA;
         HG.add(rod(T, [hangAt.x, hangAt.y + .0025, hangAt.z], [hangAt.x, CEIL - .0002, hangAt.z], .0006, ironS, 6));
+        var steel = std({ color: 0x3a3936, metalness: .75, roughness: .45 });
+        function bar(a, b, w) { var v = new T.Vector3().subVectors(b, a), m = new T.Mesh(new T.BoxGeometry(w || .0014, .0014, v.length()), steel); m.position.copy(a).lerp(b, .5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), v.clone().normalize()); HG.add(m); return m; }
+        function plate(p, w) { var m = new T.Mesh(new T.BoxGeometry(w || .004, .0009, w || .004), steel); m.position.copy(p); HG.add(m); return m; }
+        var sdv2 = new T.Vector3(-dir.z, 0, dir.x).normalize();
+        var G1 = corners[0], foot = new T.Vector3(Math.max(box.cx - DX, Math.min(box.cx + DX, G1.x)), DECK + .0005, Math.max(box.cz - DZ, Math.min(box.cz + DZ, G1.z)));
+        [-1, 1].forEach(function (sg) { bar(G1.clone().addScaledVector(sdv2, .004 * sg).add(new T.Vector3(0, -.004, 0)), foot.clone().addScaledVector(sdv2, .004 * sg)); });   // two legs down to the stand
+        plate(foot, .011);
+        if (DRV.over) {
+          bar(DRV.end.clone().addScaledVector(sdv2, .0052), DRV.Q2.clone().addScaledVector(sdv2, .0045), .0016);   // ties the first gearbox to the second
+          bar(DRV.Q2.clone().add(new T.Vector3(0, .0042, 0)), DRV.Q3.clone().add(new T.Vector3(0, .0042, 0)), .0016);   // and the second to the last
+        }
+        var br = DRV.ar && DRV.ar.bridge, last = corners[corners.length - 1];
+        if (br) {   // the last gearbox is bolted to the box's barrel bridge, the fixed post beside the spring drum, so it can't turn round the arbor
+          var bt = new T.Vector3(br.x, br.top + .0006, br.z);
+          bar(last.clone().add(new T.Vector3(0, -.002, 0)), bt.clone().add(new T.Vector3(0, .0007, 0)), .0018);
+          plate(bt, .0045);
+        }
       }
     }
 
@@ -1053,6 +1072,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var arb = null;
     try { var wa = (mbM.userData.parts || {}).windingArbor; if (wa) { var ab = new T.Box3().setFromObject(wa), inv2 = mbG.matrixWorld.clone().invert(); var a0 = ab.min.clone().applyMatrix4(inv2), a1 = ab.max.clone().applyMatrix4(inv2); arb = { x: (a0.x + a1.x) / 2, z: (a0.z + a1.z) / 2, top: Math.max(a0.y, a1.y) }; } } catch (e) { }
     try { var sb = (mbM.userData.parts || {}).springBarrel; if (sb && arb) { var bb3 = new T.Box3().setFromObject(sb), i3 = mbG.matrixWorld.clone().invert(); var b0 = bb3.min.clone().applyMatrix4(i3), b1 = bb3.max.clone().applyMatrix4(i3); arb.drumR = Math.max(Math.abs(b1.x - b0.x), Math.abs(b1.z - b0.z)) / 2; arb.drumTop = Math.max(b0.y, b1.y); } } catch (e) { }
+    try { var bbr = (mbM.userData.parts || {}).barrelBridge; if (bbr && arb) { var b4 = new T.Box3().setFromObject(bbr), i4 = mbG.matrixWorld.clone().invert(); var c0 = b4.min.clone().applyMatrix4(i4), c1 = b4.max.clone().applyMatrix4(i4); arb.bridge = { x: (c0.x + c1.x) / 2, z: (c0.z + c1.z) / 2, top: Math.max(c0.y, c1.y) }; } } catch (e) { }
     if (mbP.p1 && mbP.p2) { var Lk = mbP.p1.distanceTo(mbP.p2) + .004; mbG.children.forEach(function (o) { var g = o.geometry; if (o.isMesh && g && g.type === 'CylinderGeometry' && g.parameters && Math.abs(g.parameters.radiusTop - .0028) < 1e-6 && Math.abs(g.parameters.height - Lk) < 1e-5) o.visible = false; }); }
     mbG.position.copy(sv.p); mbG.rotation.y = sv.r; mbG.updateMatrixWorld(true);
     var box = { cx: mbP.X, cz: mbP.Z, yBot: bb.min.y, yTop: bb.max.y, hx: Math.max(bb.max.x - mbP.X, mbP.X - bb.min.x), hz: Math.max(bb.max.z - mbP.Z, mbP.Z - bb.min.z) };
@@ -1074,7 +1094,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       mbP.X = sx(base.X); mbP.Z = sz(base.Z); if (base.Y0 !== undefined) mbP.Y0 = sy(base.Y0);
       var b = base.box;
       return { box: { cx: sx(b.cx), cz: sz(b.cz), yBot: sy(b.yBot), yTop: sy(b.yTop), hx: b.hx * k, hz: b.hz * k },
-        drop: base.shaftY - sy(base.shaftY - DROP), arbor: base.arb ? { x: base.arb.x, z: base.arb.z, top: sy(base.arb.top), drumR: (base.arb.drumR || 0) * k, drumTop: base.arb.drumTop != null ? sy(base.arb.drumTop) : null } : null };
+        drop: base.shaftY - sy(base.shaftY - DROP), arbor: base.arb ? { x: base.arb.x, z: base.arb.z, top: sy(base.arb.top), drumR: (base.arb.drumR || 0) * k, drumTop: base.arb.drumTop != null ? sy(base.arb.drumTop) : null, bridge: base.arb.bridge ? { x: sx(base.arb.bridge.x), z: sz(base.arb.bridge.z), top: sy(base.arb.bridge.top) } : null } : null };
     }
     var boxK = 1; try { boxK = Math.max(SZ.min, Math.min(SZ.max, +localStorage.getItem(SZ.key) || 1)); } catch (e) { }
     var sized = sizeBox(boxK);
