@@ -30,6 +30,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  if (new URL(request.url).pathname.startsWith(new URL('test/', registration.scope).pathname)) return;   // the Globe Test pages in test/ look after themselves
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(request.mode === 'navigate' ? './' : request);
