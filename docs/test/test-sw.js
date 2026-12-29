@@ -3,6 +3,7 @@
 const FILES = [
   "index.html",
   "tour.html",
+  "explore.html",
   "test.webmanifest",
   "scene-mesh.bin",
   "scene-meta.json",
@@ -14,7 +15,7 @@ const FILES = [
   "scene-texture-5.jpg",
   "scene-texture-6.jpg"
 ];
-const CACHE = 'globe-test-a5aa99caf0';
+const CACHE = 'globe-test-9ca39188f3';
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
   await Promise.all(FILES.map(async u => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(u + ': ' + r.status); await c.put(u, r); }));
