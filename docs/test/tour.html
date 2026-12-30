@@ -6755,14 +6755,18 @@ three/build/three.module.js:
   // The trapdoor itself, drawn on the house's cellar floor where the stairs go down, so you can see it
   // and tap it. It is the same opening the walk below uses: oak boards in a brass frame, with a ring to lift.
   var lid = null, quad = null, lidTry = 0;
+  function V(x) { return typeof x === 'function' ? x() : x; }   // the page's dbg gives some of these as values, some as functions
   function makeLid() {
     var d = D(), L = window.WALK_LAYOUT, toW = window.WALK_TOW; if (!d || !L || !toW || !d.room3 || !d.scene) return null;
     var room = d.room3(); if (!room || !room.cellar) return null;
-    var sc = d.scene(), Mesh = null, Box = null, Mat = null;
+    var sc = V(d.scene), Mesh = null, Box = null, Mat = null;
     sc.traverse(function (o) { if (!o.isMesh || o.isInstancedMesh) return; if (!Mesh && o.constructor.name !== 'SkinnedMesh') Mesh = o.constructor; if (!Box && o.geometry && o.geometry.type === 'BoxGeometry') Box = o.geometry.constructor; if (!Mat && o.material && o.material.type === 'MeshStandardMaterial') Mat = o.material.constructor; });
     if (!Mesh || !Box || !Mat) return null;
-    var fw = L.HX1 - L.HX0, fl = L.HZ1 - L.HZ0, c = toW((L.HX0 + L.HX1) / 2, (L.HZ0 + L.HZ1) / 2), y = room.cellar.y;
-    var p0 = d.spot(c.x, y, c.z), px = d.spot(c.x + 1, y, c.z).sub(p0), pz = d.spot(c.x, y, c.z + 1).sub(p0);
+    var V3 = V(d.cam).position.constructor, rc = room.c, ru = room.u, rn = room.n;
+    // the walk's cellar frame: x along the house's u axis, z along n, from the room's centre; y is the world's
+    var spot = function (x, yy, z) { return new V3(rc[0] + x * ru[0] + z * rn[0], yy, rc[2] + x * ru[2] + z * rn[2]); };
+    var fw = L.HX1 - L.HX0, fl = L.HZ1 - L.HZ0, c = toW((L.HX0 + L.HX1) / 2, (L.HZ0 + L.HZ1) / 2), y = isFinite(room.cellar.y) ? room.cellar.y : L.CF;   // the house's own cellar floor
+    var p0 = spot(c.x, y, c.z), px = spot(c.x + 1, y, c.z).sub(p0), pz = spot(c.x, y, c.z + 1).sub(p0);
     var g = new Mesh(new Box(.0001, .0001, .0001), new Mat({ visible: false })); g.name = 'cellarTrapdoor';
     g.position.copy(p0); g.rotation.y = -Math.atan2(px.z, px.x);
     var oak = new Mat({ color: 0x8a5a32, roughness: .8 }), oakD = new Mat({ color: 0x5e3a1f, roughness: .85 }), brass = new Mat({ color: 0xd3a64a, roughness: .35, metalness: .9 });
@@ -6777,12 +6781,12 @@ three/build/three.module.js:
     [[0, -.0016], [0, .0016], [-.0016, 0], [.0016, 0]].forEach(function (q) { part(q[0] ? .0006 : .003, .0005, q[0] ? .003 : .0006, q[0], .0011, fl / 2 - .006 + q[1], brass); });
     sc.add(g);
     var hw = fw / 2 + .0012, hl = fl / 2 + .0012;
-    quad = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(function (q) { var w2 = toW((L.HX0 + L.HX1) / 2 + q[0], (L.HZ0 + L.HZ1) / 2 + q[1]); return d.spot(w2.x, y + .0005, w2.z); });
+    quad = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(function (q) { var w2 = toW((L.HX0 + L.HX1) / 2 + q[0], (L.HZ0 + L.HZ1) / 2 + q[1]); return spot(w2.x, y + .0005, w2.z); });
     return g;
   }
   function hitLid(x, y) {
     if (!lid || !lid.visible || !quad) return false;
-    var d = D(), cam = d.cam(), r = d.ren().domElement.getBoundingClientRect(), pts = [];
+    var d = D(), cam = V(d.cam), r = V(d.ren).domElement.getBoundingClientRect(), pts = [];
     for (var k = 0; k < 4; k++) { var v = quad[k].clone().project(cam); if (v.z > 1 || v.z < -1) return false; pts.push([r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]); }
     var inside = false;
     for (var i = 0, j = 3; i < 4; j = i++) { var a = pts[i], c = pts[j]; if (((a[1] > y) !== (c[1] > y)) && (x < (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1]) + a[0])) inside = !inside; }
@@ -6800,7 +6804,7 @@ three/build/three.module.js:
     if (!lid && d && window.ready3 && lidTry < 50) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
     var see = false; try { see = on && d.inside() > 0; } catch (e) { }
     if (lid && lid.visible !== see) { lid.visible = see; try { d.draw(); } catch (e) { } }
-    var showB = on && !window.EXPLORE;   // the explore page keeps the screen clear: you tap the trapdoor itself
+    var showB = on && (!window.EXPLORE || !lid);   // the explore page keeps the screen clear: you tap the trapdoor itself (the button stays only if it could not be drawn)
     if (b.hidden === showB) b.hidden = !showB;
   }, 400);
 })();
