@@ -781,6 +781,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       hid.add(rod(T, [DRV.G1.x, DRV.G1.y - .004, DRV.G1.z], [DRV.S2.x, DRV.S2.y - .006, DRV.S2.z], .0016, brassS, 10));   // upright shaft in the chase
       [.35, .7].forEach(function (f) { var y = DRV.G1.y + (FL - DRV.G1.y) * f; cylAt(new T.Vector3(DRV.G1.x, y, DRV.G1.z), .0036, .004, brz); });
       hid.add(rod(T, [DRV.S1.x, arbor.bot !== undefined ? arbor.bot : box.yBot, DRV.S1.z], [DRV.S1.x, DRV.S1.y - .006, DRV.S1.z], .0016, brassS, 10));   // the arbor carried down
+      cylAt(new T.Vector3(DRV.S1.x, box.yBot + .0003, DRV.S1.z), .0027, .0006, brz);   // the bronze bushing where the arbor goes down through the dais
       [DRV.S1, DRV.S2, DRV.ped].forEach(function (p) { cylAt(p, .0048, .0014, chn); cylAt(new T.Vector3(p.x, p.y - .0055, p.z), .0045, .0026, brz); });
       [[DRV.S2, DRV.S1], [DRV.S1, DRV.ped], [DRV.ped, DRV.S2]].forEach(function (pr) {   // one chain loop round all three sprockets, in a channel under the floor
         var a = pr[0], b = pr[1], cl = a.distanceTo(b), m = new T.Mesh(new T.BoxGeometry(.0009, .0012, cl), chn); m.position.copy(a).lerp(b, .5); m.lookAt(b); hid.add(m);
@@ -1052,16 +1053,18 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         mbM.userData.walkTurned = 1; mbM.rotation.y += Math.round(-cur / (Math.PI / 2)) * Math.PI / 2;
       }
     } catch (e) { }
-    var b0 = localBox(mbM), base = { sc: mbM.scale.x, pos: mbM.position.clone(), c: b0.getCenter(new T.Vector3()), min: b0.min.clone(), size: b0.getSize(new T.Vector3()) };
+    var b0 = localBox(mbM), base = { sc: mbM.scale.x, pos: mbM.position.clone(), c: b0.getCenter(new T.Vector3()), min: b0.min.clone(), max: b0.max.clone(), size: b0.getSize(new T.Vector3()) };
+    // the box stands on the dais by its bedplate; the spring arbor's square shaft goes on down through a bushed hole in the dais
+    try { var bpl = mbM.getObjectByName('bedplate'), bb2 = bpl ? localBox(bpl) : null; base.bed = bb2 && !bb2.isEmpty() ? bb2.min.y : b0.min.y; } catch (e) { base.bed = b0.min.y; }
     function sizeBox(k) {
       mbM.scale.setScalar(base.sc * k);
       // the dais sits as far out as it can with a little room behind it, so a big box leaves more floor in front
       var hzF = base.size.z / 2 * k / .008, DBf = Math.min(Math.max(1.19 * hzF + 1.0, hzF + 1.8), L.HALL.daisMaxB);
       DAIS.z = L.AP.z - Math.min(27.6, L.RO / .008 - DBf - 1.2) * .008;
-      mbM.position.set(DAIS.x - (base.c.x - base.pos.x) * k, DAIS.y - (base.min.y - base.pos.y) * k, DAIS.z - (base.c.z - base.pos.z) * k);
+      mbM.position.set(DAIS.x - (base.c.x - base.pos.x) * k, DAIS.y - (base.bed - base.pos.y) * k, DAIS.z - (base.c.z - base.pos.z) * k);
       mbM.updateMatrixWorld(true);
       mbP.X = DAIS.x; mbP.Z = DAIS.z; if (mbP.Y0 !== undefined) mbP.Y0 = DAIS.y;
-      var bx = { cx: DAIS.x, cz: DAIS.z, yBot: DAIS.y, yTop: DAIS.y + base.size.y * k, hx: base.size.x / 2 * k, hz: base.size.z / 2 * k };
+      var bx = { cx: DAIS.x, cz: DAIS.z, yBot: DAIS.y, yTop: DAIS.y + (base.max.y - base.bed) * k, hx: base.size.x / 2 * k, hz: base.size.z / 2 * k };
       var ar = null; try { var wa = (mbM.userData.parts || {}).windingArbor; if (wa) { var ab = localBox(wa); ar = { x: (ab.min.x + ab.max.x) / 2, z: (ab.min.z + ab.max.z) / 2, top: ab.max.y, bot: ab.min.y }; } } catch (e) { }
       return { box: bx, arbor: ar };
     }
