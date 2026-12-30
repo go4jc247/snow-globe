@@ -1095,6 +1095,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     szBox.innerHTML = '<div class="szTop"><span>Music box size</span><b id="wkSizeV"></b></div>' +
       '<div id="wkSizeT" role="slider" tabindex="0" aria-label="Music box size" aria-valuemin="50" aria-valuemax="100"><i id="wkSizeF"></i><s id="wkSizeK"></s></div>' +
       '<div class="szRow"><button type="button" id="wkTune" aria-pressed="false">Repeat this tune</button><span id="wkTuneV"></span></div>' +
+      '<div class="szRow"><button type="button" id="wkSlow" aria-pressed="false">Real speed</button></div>' +
       '<div class="szTop szCut"><span>Cut away</span><b id="wkCutV">0%</b></div>' +
       '<div id="wkCutT" class="szCut" role="slider" tabindex="0" aria-label="Cut away from the top" aria-valuemin="0" aria-valuemax="100"><i id="wkCutF"></i><s id="wkCutK"></s></div>' +
       '<div class="szRow szCut szBtns"><button type="button" id="wkHide" aria-pressed="false">Tap parts to hide</button><button type="button" id="wkShow">Show all</button></div>';
@@ -1458,7 +1459,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       // the snail cam turns one step forward and the spring keeps the cylinder's arbor tip against it
       if (MB.P.tuneCam) MB.P.tuneCam.rotation.y = (MB.song + e) * Math.PI * 2 / 3;
       if (MB.P.tuneSpring && MB.P.cylinder) MB.P.tuneSpring.scale.x = 1.18 + MB.P.cylinder.position.x;
-      try { if (!window.NOBLUR) blurTeeth(dt); } catch (x) { }
+      try { if (blurOK()) blurTeeth(dt); } catch (x) { }
       if (e0 < 1) return;
       TUNE.slide = null;
       TUNE.last = {}; MB.names.forEach(function (n) { TUNE.last[n] = MB.P[n].rotation[MB.AX[n]]; });
@@ -1479,6 +1480,12 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     // that as a soft band: the tooth at rest with faint copies spread from its high to its low swing.
     // The swing is drawn at its real size, from how far the pin lifted the tooth, and dies away over the tooth's own ring time.
     var BL = null, BLPOOL = null, NG = 9;
+    // Slow motion: the whole movement runs slower together. Below 10 times slower the teeth are slow enough
+    // to show their real swing, so each tooth slow enough to follow (under 6 swings a second on screen) drops its blur;
+    // the fan's own blur goes by itself once it turns slowly.
+    var SLOW = { k: 1, i: 0, steps: [1, .1, .02, .004], names: ['Real speed', '10× slower', '50× slower', '250× slower'] };
+    function blurOK() { return !window.NOBLUR; }
+    function blurHide() { if (BLPOOL) BLPOOL.forEach(function (sl2) { sl2.tooth = -1; sl2.set.forEach(function (g) { g.o.visible = false; }); }); }
     function blurPrep() {
       var teeth = MB.P && MB.P.teeth; if (!teeth || !teeth.length) return null;
       var n = teeth.length, proto = teeth[0];
@@ -1533,7 +1540,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var ring = [];
       for (var q = 0; q < n; q++) {
         var A = BL.A0[q] * Math.exp(-BL.age[q] / BL.tau[q]);
-        if (A > .0015 && t[q].rotation.x < A) { t[q].rotation.x = 0; ring.push([q, A]); }
+        if (A > .0015 && t[q].rotation.x < A && BL.hz[q] * SLOW.k > 6) { t[q].rotation.x = 0; ring.push([q, A]); }
       }
       ring.sort(function (a, b) { return BL.age[a[0]] - BL.age[b[0]]; });
       // how many screen pixels one radian of swing covers at the comb
@@ -1580,13 +1587,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var t = BL.teeth;
       if (!BL.held) BL.held = t.map(function (o, q) { var A = BL.A0[q] * Math.exp(-BL.age[q] / BL.tau[q]), r = o.rotation.x; return A > .0015 && r < A ? 0 : r; });
       for (var q = 0; q < t.length; q++) t[q].rotation.x = BL.held[q];
-      blurTeeth(dt);
+      if (blurOK()) blurTeeth(dt); else blurHide();
     }
     function music(dt) {
       if (BL) BL.held = null; if (MB) MB.spin = null;
       if (TUNE.slide) { slideStep(dt); return; }
       if (!MB.ok) mbPrep();
-      var a = audio(), live = a && a.state === 'running' && window.__snd && window.__snd.tone;
+      var a = audio(), live = SLOW.k === 1 && a && a.state === 'running' && window.__snd && window.__snd.tone;   // in slow motion the box plays silently
       var pace = SPRING.wind < LOW ? Math.max(.3, SPRING.wind / LOW) : 1, bps = MB.bps * pace;   // near the end of the wind it slows down
       if (live) { if (MB.t0 === null) { MB.t0 = a.currentTime; MB.b0 = S.beat; MB.sched = S.beat; } else { S.beat += (a.currentTime - MB.t0) * bps; MB.t0 = a.currentTime; MB.b0 = S.beat; } }
       else { MB.t0 = null; S.beat += dt * bps; MB.sched = S.beat; }
@@ -1603,7 +1610,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       }
       var BA = MB.BA, bm = ((S.beat % BA) + BA) % BA, wraps = S.beat - bm;
       mbM.setBeat(bm);
-      try { if (!window.NOBLUR) blurTeeth(dt); } catch (e) { }
+      try { if (blurOK()) blurTeeth(dt); else blurHide(); } catch (e) { }
       MB.names.forEach(function (n, i) { MB.P[n].rotation[MB.AX[n]] += MB.slope[i] * wraps + MB.off[i]; });
       if (TUNE.slide) return;
       if (MB.P.stopStar) { var w = 0; try { w = mbM.getState().wind || 0; } catch (e) { } MB.P.stopStar.rotation.y = w * 6 * MB.rev / 7; }
@@ -1942,6 +1949,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (/^tooth_/.test(n)) return 'a comb tooth';
       return names[n] || 'that part';
     }
+    var slowB = document.getElementById('wkSlow');
+    slowB.onclick = function () {
+      SLOW.i = (SLOW.i + 1) % SLOW.steps.length; SLOW.k = SLOW.steps[SLOW.i];
+      slowB.textContent = SLOW.names[SLOW.i]; slowB.setAttribute('aria-pressed', SLOW.k < 1 ? 'true' : 'false');
+      if (MB) MB.t0 = null; if (!blurOK()) blurHide();
+      say(null, SLOW.k === 1 ? 'Back to real speed, with sound.' : SLOW.names[SLOW.i] + ', with the sound off. Everything slows together: the fan, the gears, the cylinder and the teeth.' + (SLOW.k <= .02 ? ' At this speed you can watch the teeth swing as they are plucked' + (SLOW.k > .004 ? ', the low ones best.' : '.') : ''));
+    };
     var tuneB = document.getElementById('wkTune');
     tuneB.onclick = function () {
       TUNE.mode = TUNE.mode === 'repeat' ? 'cycle' : 'repeat';
@@ -2162,7 +2176,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); try { mbM.setWind(SPRING.wind); } catch (x) { }
           if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
         }
-        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt); } catch (e) { } } }
+        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
         if (cam.view && cam.view.enabled) cam.clearViewOffset();
         var fovT = Math.max(14, Math.min(90, (innerWidth < innerHeight ? 74 : 58) / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
