@@ -1561,7 +1561,20 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         slot.tooth = ti;
       });
     }
+    // Paused or run down: the cylinder and gears stay where they stopped, but teeth that were just plucked go on
+    // ringing and settle to rest over their own ring time, as in a real box. A tooth a pin is holding up stays up.
+    function restTeeth(dt) {
+      if (!MB || !MB.ok) return;
+      // the fan has stopped too, so its spinning blur goes and its two vanes show still
+      var fb = mbM.getObjectByName('fanBlur'); if (fb && fb.visible) { fb.visible = false; ['vaneA', 'vaneB'].forEach(function (n) { var v = mbM.getObjectByName(n); if (v) v.visible = true; }); }
+      if (!BL) BL = blurPrep(); if (!BL) return;
+      var t = BL.teeth;
+      if (!BL.held) BL.held = t.map(function (o, q) { var A = BL.A0[q] * Math.exp(-BL.age[q] / BL.tau[q]), r = o.rotation.x; return A > .0015 && r < A ? 0 : r; });
+      for (var q = 0; q < t.length; q++) t[q].rotation.x = BL.held[q];
+      blurTeeth(dt);
+    }
     function music(dt) {
+      if (BL) BL.held = null;
       if (TUNE.slide) { slideStep(dt); return; }
       if (!MB.ok) mbPrep();
       var a = audio(), live = a && a.state === 'running' && window.__snd && window.__snd.tone;
@@ -1649,6 +1662,25 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       S.mode = 'comb'; S.from = 'button'; S.x = eye.x; S.y = eye.y; S.z = eye.z;
       S.yaw = Math.atan2(look.x - eye.x, look.z - eye.z); S.pitch = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z));
       say('The comb up close', 'Each tooth rings at its own note. Pinch to zoom, drag to look along the comb.');
+    }
+    // ---------- a look inside the spring drum: its cover, gear and bridge are lifted away so the clock spring shows ----------
+    function lookAtSpring() {
+      standOnTop();
+      var P = (mbM.userData || {}).parts || {}, drum = P.springBarrel; if (!drum) return;
+      var off = [];
+      drum.children.forEach(function (o) { if (o !== P.mainspring && o.visible) off.push(o); });
+      var br = mbM.getObjectByName('barrelBridge'); if (br && br.visible) off.push(br);
+      off.forEach(function (o) { o.visible = false; if (CUT.hidden.indexOf(o) < 0) CUT.hidden.push(o); });
+      var db = new T.Box3(); if (P.mainspring) db.setFromObject(P.mainspring); if (db.isEmpty()) db.setFromObject(drum);
+      var c = db.getCenter(new T.Vector3()), sz = db.getSize(new T.Vector3()); mbG.worldToLocal(c);
+      var r = Math.max(.004, Math.max(sz.x, sz.z) / 2 / mbG.getWorldScale(new T.Vector3()).x);
+      var tb = new T.Box3(); (P.teeth || []).forEach(function (o) { tb.expandByObject(o); });
+      var away = new T.Vector3(0, 0, 1); if (!tb.isEmpty()) { var tc = tb.getCenter(new T.Vector3()); mbG.worldToLocal(tc); away.set(c.x - tc.x, 0, c.z - tc.z).normalize(); }
+      var eye = { x: c.x + away.x * r * .9, y: c.y + r * 2.4, z: c.z + away.z * r * .9 };
+      S.mode = 'comb'; S.from = 'button'; S.x = eye.x; S.y = eye.y; S.z = eye.z;
+      S.yaw = Math.atan2(c.x - eye.x, c.z - eye.z); S.pitch = Math.atan2(c.y - eye.y, Math.hypot(c.x - eye.x, c.z - eye.z));
+      V.dirty && V.dirty();
+      say('Inside the spring drum', 'The drum cover, its gear and the bridge are lifted away so you can see the clock spring. Wind the box and watch it tighten round the arbor. Show all puts them back.');
     }
     // up the grand staircase to the perch, a look down at the music box, then across the bridge onto its top
     function stairKeys() { return []; }
@@ -1793,6 +1825,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var goComb = document.createElement('button'); goComb.type = 'button'; goComb.className = 'walkgo'; goComb.textContent = 'Look at the comb';
     if (places) places.insertBefore(goComb, goTop.nextSibling);
     goComb.onclick = lookAtComb;
+    var goSpring = document.createElement('button'); goSpring.type = 'button'; goSpring.className = 'walkgo'; goSpring.textContent = 'Look at the spring';
+    if (places) places.insertBefore(goSpring, goComb.nextSibling);
+    goSpring.onclick = lookAtSpring;
     // the size slider is drawn by hand, and claims each touch the moment it lands, so iOS never takes a drag on it
     // for a swipe of its own; the box is rebuilt at the new size when the finger lifts
     var szT = document.getElementById('wkSizeT'), szV = document.getElementById('wkSizeV'), szF = document.getElementById('wkSizeF'), szK = document.getElementById('wkSizeK');
@@ -2099,7 +2134,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); try { mbM.setWind(SPRING.wind); } catch (x) { }
           if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
         }
-        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt); } catch (e) { } } else if (MB) MB.t0 = null; }
+        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
         if (cam.view && cam.view.enabled) cam.clearViewOffset();
         var fovT = Math.max(14, Math.min(90, (innerWidth < innerHeight ? 74 : 58) / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
