@@ -1029,6 +1029,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     console.log('walk: music box', JSON.stringify(box));
 
     if (G.mbF) G.mbF.visible = false;   // the old floor of the music box room: the room is now two storeys tall
+    // the old key drive's corner gearbox (two brass cones and a stub shaft): the new drive runs hidden under the floor, so these are left over
+    mbG.children.forEach(function (o) { var g = o.geometry, q = g && g.parameters; if (!o.isMesh || !q || g.type !== 'CylinderGeometry') return;
+      var m = function (rt, rb, h) { return Math.abs(q.radiusTop - rt) < 1e-6 && Math.abs(q.radiusBottom - rb) < 1e-6 && Math.abs(q.height - h) < 1e-6; };
+      if (m(.004, .009, .005) || m(.009, .004, .005) || m(.0024, .0024, .018)) { o.visible = false; o.userData.oldDrive = 1; } });
     // the base's inner wall is cut by Lid off and Slice like everything else, so the cut can go right down to the floor
     try { if (G.mbI) { G.mbI.material.clippingPlanes = (V.pl || []).slice(); G.mbI.material.needsUpdate = true; } } catch (e) { }
     // ---- the music box sits low on the dais in the middle of the hall, its comb facing the landing ----
