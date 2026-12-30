@@ -6668,7 +6668,57 @@ three/build/three.module.js:
     })();
   };
   b.addEventListener('click', function () { window.hatchDown(); });
-  setInterval(function () { var on = inCellar(); if (b.hidden === on) b.hidden = !on; }, 400);
+  // The trapdoor itself, drawn on the house's cellar floor where the stairs go down, so you can see it
+  // and tap it. It is the same opening the walk below uses: oak boards in a brass frame, with a ring to lift.
+  var lid = null, quad = null, lidTry = 0;
+  function makeLid() {
+    var d = D(), L = window.WALK_LAYOUT, toW = window.WALK_TOW; if (!d || !L || !toW || !d.room3 || !d.scene) return null;
+    var room = d.room3(); if (!room || !room.cellar) return null;
+    var sc = d.scene(), Mesh = null, Box = null, Mat = null;
+    sc.traverse(function (o) { if (!o.isMesh || o.isInstancedMesh) return; if (!Mesh && o.constructor.name !== 'SkinnedMesh') Mesh = o.constructor; if (!Box && o.geometry && o.geometry.type === 'BoxGeometry') Box = o.geometry.constructor; if (!Mat && o.material && o.material.type === 'MeshStandardMaterial') Mat = o.material.constructor; });
+    if (!Mesh || !Box || !Mat) return null;
+    var fw = L.HX1 - L.HX0, fl = L.HZ1 - L.HZ0, c = toW((L.HX0 + L.HX1) / 2, (L.HZ0 + L.HZ1) / 2), y = room.cellar.y;
+    var p0 = d.spot(c.x, y, c.z), px = d.spot(c.x + 1, y, c.z).sub(p0), pz = d.spot(c.x, y, c.z + 1).sub(p0);
+    var g = new Mesh(new Box(.0001, .0001, .0001), new Mat({ visible: false })); g.name = 'cellarTrapdoor';
+    g.position.copy(p0); g.rotation.y = -Math.atan2(px.z, px.x);
+    var oak = new Mat({ color: 0x8a5a32, roughness: .8 }), oakD = new Mat({ color: 0x5e3a1f, roughness: .85 }), brass = new Mat({ color: 0xd3a64a, roughness: .35, metalness: .9 });
+    function part(w, h, l, x, yy, z, m) { var o = new Mesh(new Box(w, h, l), m); o.position.set(x, yy, z); g.add(o); return o; }
+    // the lid: five boards along its length, with two battens across, inside a brass rim
+    for (var k = 0; k < 5; k++) part(fw / 5 - .0002, .0007, fl - .0006, -fw / 2 + (k + .5) * fw / 5, .00035, 0, k % 2 ? oak : oakD);
+    [-fl * .3, fl * .3].forEach(function (z) { part(fw - .001, .0004, .0024, 0, .0009, z, oakD); });
+    part(.0012, .0005, fl + .0024, -fw / 2 - .0006, .00025, 0, brass); part(.0012, .0005, fl + .0024, fw / 2 + .0006, .00025, 0, brass);
+    part(fw + .0024, .0005, .0012, 0, .00025, -fl / 2 - .0006, brass); part(fw + .0024, .0005, .0012, 0, .00025, fl / 2 + .0006, brass);
+    // the lifting ring and its plate, at the end you would pull from
+    part(.0034, .0003, .0034, 0, .00085, fl / 2 - .006, brass);
+    [[0, -.0016], [0, .0016], [-.0016, 0], [.0016, 0]].forEach(function (q) { part(q[0] ? .0006 : .003, .0005, q[0] ? .003 : .0006, q[0], .0011, fl / 2 - .006 + q[1], brass); });
+    sc.add(g);
+    var hw = fw / 2 + .0012, hl = fl / 2 + .0012;
+    quad = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(function (q) { var w2 = toW((L.HX0 + L.HX1) / 2 + q[0], (L.HZ0 + L.HZ1) / 2 + q[1]); return d.spot(w2.x, y + .0005, w2.z); });
+    return g;
+  }
+  function hitLid(x, y) {
+    if (!lid || !lid.visible || !quad) return false;
+    var d = D(), cam = d.cam(), r = d.ren().domElement.getBoundingClientRect(), pts = [];
+    for (var k = 0; k < 4; k++) { var v = quad[k].clone().project(cam); if (v.z > 1 || v.z < -1) return false; pts.push([r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]); }
+    var inside = false;
+    for (var i = 0, j = 3; i < 4; j = i++) { var a = pts[i], c = pts[j]; if (((a[1] > y) !== (c[1] > y)) && (x < (c[0] - a[0]) * (y - a[1]) / (c[1] - a[1]) + a[0])) inside = !inside; }
+    return inside;
+  }
+  var down = null;
+  addEventListener('pointerdown', function (e) { down = hitLid(e.clientX, e.clientY) ? [e.clientX, e.clientY, Date.now()] : null; if (down) { e.stopPropagation(); } }, true);
+  addEventListener('pointerup', function (e) {
+    if (!down) return; var ok = Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 14 && Date.now() - down[2] < 900 && hitLid(e.clientX, e.clientY); down = null;
+    if (!ok) return; e.stopPropagation(); e.preventDefault(); window.hatchDown();
+  }, true);
+  addEventListener('click', function (e) { if (lid && lid.visible && hitLid(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); } }, true);
+  setInterval(function () {
+    var on = inCellar(), d = D();
+    if (!lid && d && window.ready3 && lidTry < 50) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
+    var see = false; try { see = on && d.inside() > 0; } catch (e) { }
+    if (lid && lid.visible !== see) { lid.visible = see; try { d.draw(); } catch (e) { } }
+    var showB = on && !window.EXPLORE;   // the explore page keeps the screen clear: you tap the trapdoor itself
+    if (b.hidden === showB) b.hidden = !showB;
+  }, 400);
 })();
 </script><script>/* The explore version: starts with the wrapped gift, no tour, almost nothing on screen.
    Tap a thing to use it. If a thing can do only one thing, the tap just does it.
