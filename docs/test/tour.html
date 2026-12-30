@@ -1682,6 +1682,22 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       V.dirty && V.dirty();
       say('Inside the spring drum', 'The drum cover, its gear and the bridge are lifted away so you can see the clock spring. Wind the box and watch it tighten round the arbor. Show all puts them back.');
     }
+    // ---------- a close look at the governor: the fan on top of the worm that keeps the box from racing ----------
+    function lookAtGovernor() {
+      standOnTop();
+      var P = (mbM.userData || {}).parts || {}, gov = P.governor; if (!gov) return;
+      var fly = gov.getObjectByName('fly') || gov, fb = new T.Box3().setFromObject(fly);
+      if (fb.isEmpty()) return;
+      var c = fb.getCenter(new T.Vector3()), sz = fb.getSize(new T.Vector3()); mbG.worldToLocal(c);
+      var r = Math.max(.003, Math.max(sz.x, sz.z) / 2 / mbG.getWorldScale(new T.Vector3()).x);
+      var bc = new T.Box3().setFromObject(mbM).getCenter(new T.Vector3()); mbG.worldToLocal(bc);
+      var out = new T.Vector3(c.x - bc.x, 0, c.z - bc.z); if (out.lengthSq() < 1e-10) out.set(0, 0, 1); out.normalize();
+      var look = { x: c.x, y: c.y - r * .4, z: c.z }, eye = { x: c.x + out.x * r * 3.2, y: c.y + r * 1.6, z: c.z + out.z * r * 3.2 };
+      S.mode = 'comb'; S.from = 'button'; S.x = eye.x; S.y = eye.y; S.z = eye.z;
+      S.yaw = Math.atan2(look.x - eye.x, look.z - eye.z); S.pitch = Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z));
+      V.dirty && V.dirty();
+      say('The governor', 'The fan spins on top of the worm screw. Its two vanes push against the air, and that drag keeps the cylinder turning at an even speed. It stops when you pause and slows as the spring runs down.');
+    }
     // up the grand staircase to the perch, a look down at the music box, then across the bridge onto its top
     function stairKeys() { return []; }
     // up onto the top of the music box: across the floor to the dais, up its step, and up the brass ladder
@@ -1828,6 +1844,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var goSpring = document.createElement('button'); goSpring.type = 'button'; goSpring.className = 'walkgo'; goSpring.textContent = 'Look at the spring';
     if (places) places.insertBefore(goSpring, goComb.nextSibling);
     goSpring.onclick = lookAtSpring;
+    var goGov = document.createElement('button'); goGov.type = 'button'; goGov.className = 'walkgo'; goGov.textContent = 'Look at the governor';
+    if (places) places.insertBefore(goGov, goSpring.nextSibling);
+    goGov.onclick = lookAtGovernor;
     // the size slider is drawn by hand, and claims each touch the moment it lands, so iOS never takes a drag on it
     // for a swipe of its own; the box is rebuilt at the new size when the finger lifts
     var szT = document.getElementById('wkSizeT'), szV = document.getElementById('wkSizeV'), szF = document.getElementById('wkSizeF'), szK = document.getElementById('wkSizeK');
