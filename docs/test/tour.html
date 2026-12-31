@@ -614,9 +614,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var n = 10, run = (L.ST_TOP - L.ST_BOT) / n, rise = (L.CF - L.FL) / n;
     for (var i = 0; i < n; i++) {
       var top = L.CF - (i + 1) * rise, z1 = L.ST_TOP - i * run, z0 = z1 - run;
-      var st = add(new T.BoxGeometry(L.TX1 - L.TX0, top - L.FL + .0004, run), steelDark, tunL, tunAmb);
+      var st = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, top - L.FL + .0004, run), steelDark, tunL, tunAmb);
       st.position.set((L.TX0 + L.TX1) / 2, (top + L.FL) / 2 - .0002, (z0 + z1) / 2); st.userData.stairs = 1;
-      var ns = add(new T.BoxGeometry(L.TX1 - L.TX0, .0008, .0012), nosing, tunL, tunAmb);
+      var ns = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, .0008, .0012), nosing, tunL, tunAmb);
       ns.position.set((L.TX0 + L.TX1) / 2, top + .0002, z0 + .0006); ns.userData.stairs = 1;
     }
     var stairsProxy = new T.Mesh(new T.BoxGeometry(L.TX1 - L.TX0, .03, L.ST_TOP - L.ST_BOT), new T.MeshBasicMaterial({ visible: false }));
@@ -639,7 +639,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var m = rod(T, [pp[0], pp[1], L.TEND], [pp[0], pp[1], .004], pp[2], pp[3], 10); PAR.add(m); bakes.push([m, tunL, tunAmb]);
     });
     for (var zb = -.004; zb > L.TEND; zb -= .028) {
-      var br = add(new T.BoxGeometry(L.TX1 - L.TX0, .0012, .0012), red, tunL, tunAmb); br.position.set(L.TXC, L.TCEIL - .0006, zb);
+      var br = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, .0012, .0012), red, tunL, tunAmb); br.position.set(L.TXC, L.TCEIL - .0006, zb);
     }
     // caged bulbs
     var bulbM = new T.MeshBasicMaterial({ color: 0xfff0c8, toneMapped: false }); bulbM.clippingPlanes = clip;
@@ -966,7 +966,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var pp = ftOf(DRV.ped), pedOut = Q(pp.x, cz0 - DB - 1.1);   // in front of the dais, just below the wheel
       return { g: stairG, at: at, yAt: yAt, Lt: Lt, s: S, Dend: Dend, proxies: armProxies, towerProxy: towerProxy, exitProxy: exitProxy, band: band, AW: AW * FT,
         M: D, footSpot: D, D: D, entry: entry, ladder: { foot: lfoot, top: ltop }, onTop: onTop, pedOut: pedOut, topY: LIDY, deckY: DECK,
-        dais: { x: BCx, z: BCz, a: DAU, b: DBU, n: NE, sup: sup }, foot: at(S.foot) };
+        dais: { x: BCx, z: BCz, a: DAU, b: DBU, n: NE, sup: sup }, foot: at(S.foot),
+        nav: { arms: arms, AW: AW, LY: LY, z0: HZW, landX: LND.landX, landZ1: LND.landZ1, DA: DA, DB: DB, DH: DH, cz0: cz0, GAP: GAP, NE: NE, ped: DRV.ped,
+          posts: [[-(LND.landX - .8), LND.landZ1 - .5, .3], [LND.landX - .8, LND.landZ1 - .5, .3]].concat([-1, 1].reduce(function (o, s3) { var A3 = arms[s3], f3 = armAt(A3, A3.L); [-1, 1].forEach(function (k) { o.push([f3.x - f3.tz * k * (AW - .1), f3.z + f3.tx * k * (AW - .1), .45]); }); return o; }, [])) } };
     })();
     // ---- crane: a boom from a hub over the box, angled down to an open cage ----
     var CAGE = .0115;                                  // half the cage width
@@ -1361,7 +1363,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           enterHall(); S.aimOn = true; S.aimYaw = S.yaw; S.aimPitch = S.pitch;
           play(pathKeys(st.s.exit, st.s.view, -.2, .02), function () {
             S.mode = 'landing'; say('The grand landing', 'The music box below you, under the dome. Tap the screen to stay up here, or wait to be taken down to it.');
-            play([{ d: 3.2 }], function () { if (!S.auto) return; down(); });
+            play([{ d: 3.2 }], function () { if (!S.auto) return; if (TOUR && !TOUR.stop) down(); else freeStart(); });
           });
         });
       }
@@ -1378,7 +1380,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function stopAuto() {
       S.auto = false; S.aimOn = false; S.q = null; document.body.classList.remove('autowalk');
       if (S.door > 0 && S.door < 1) { S.door = 1; B.doorPivot.rotation.y = -Math.PI / 2; }
-      if (S.mode === 'landing') { say('On the landing', 'Tap the floor or the music box to go down the stairs, or the doors behind you to go back up.'); return; }
+      if (S.mode === 'landing') { freeStart(); return; }
       S.mode = 'lower'; S.y = L.FL + L.EYE;
       say('Walking on your own', 'Tap the floor to walk, or tap the grand staircase to climb up to the landing.');
     }
@@ -1415,6 +1417,11 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       say('Going up', 'Back up through the stair tower to the cellar.');
       leaveHall();
       if (S.mode === 'landing') { S.mode = 'anim'; play(pathKeys(st.s.view, 0, .05), function () { S.mode = 'lower'; S.y = L.FL + L.EYE; toHatch(); }); return; }
+      if (S.mode === 'free') {
+        var vs = st.at(st.s.view); S.mode = 'anim'; FREE.target = null; document.body.classList.remove('free'); stickUI(null);
+        play(walkKeys([{ x: vs.x, z: vs.z }], st.yAt(st.s.view) + L.EYE, 0, .04), function () { play(pathKeys(st.s.view, 0, .05), function () { S.mode = 'lower'; S.y = L.FL + L.EYE; toHatch(); }); });
+        return;
+      }
       if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) { S.mode = 'lower'; toHatch(); return; }
       S.mode = 'anim';
       var f = st.at(st.Lt);
@@ -1538,7 +1545,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function windByHand() {
       var c = new T.Vector3(); B.wheel.getWorldPosition(c); mbG.worldToLocal(c);
-      var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = (S.mode === 'lower' && d < .06) || (S.mode === 'lid' && d < .075);
+      var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = ((S.mode === 'lower' || S.mode === 'free') && d < .06) || (S.mode === 'lid' && d < .075);
       if (!near) {
         if (S.mode === 'lower') { var po = B.stair.pedOut; play(walkKeys(route(po), L.FL + L.EYE, -.1), function () { play([{ yaw: Math.atan2(c.x - S.x, c.z - S.z), pitch: -.45, d: .6 }], windByHand); }); return; }
         if (S.mode === 'landing') { fromLanding(windByHand); return; }
@@ -2167,7 +2174,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var pinch = null;
     function pinchDist() { var k = Object.keys(ptr); if (k.length < 2) return 0; var a = ptr[k[0]], b = ptr[k[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
     root.addEventListener('pointerdown', function (e) {
-      if (!S.on) return; ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (!S.on) return;
+      if (S.mode === 'free' && !FREE.stick && e.clientX < innerWidth * .5 && e.clientY > innerHeight * .5) { FREE.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, vx: 0, vy: 0, on: false, t: performance.now() }; return; }
+      ptr[e.pointerId] = { x: e.clientX, y: e.clientY };
       var n = Object.keys(ptr).length;
       if (n === 1) { drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; pinch = null; }
       else { drag = null; if (n === 2) pinch = { d0: Math.max(20, pinchDist()), z0: S.zoom }; }
@@ -2177,6 +2186,12 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     root.addEventListener('wheel', function (e) { if (!S.on) return; e.preventDefault(); setZoom(S.zoom * Math.exp(-e.deltaY * .0015)); }, { passive: false });
     root.addEventListener('pointermove', function (e) {
       if (!S.on) return;
+      if (FREE.stick && e.pointerId === FREE.stick.id) {
+        var sk = FREE.stick, ddx = e.clientX - sk.x0, ddy = e.clientY - sk.y0, dl = Math.hypot(ddx, ddy);
+        if (!sk.on && dl > 10) sk.on = true;
+        if (sk.on) { var cl = Math.min(1, dl / 46) / (dl || 1); sk.vx = ddx * cl; sk.vy = ddy * cl; FREE.target = null; FREE.hintT = 0; stickUI(sk); }
+        return;
+      }
       if (ptr[e.pointerId]) { ptr[e.pointerId].x = e.clientX; ptr[e.pointerId].y = e.clientY; }
       if (pinch && Object.keys(ptr).length >= 2) { setZoom(pinch.z0 * pinchDist() / pinch.d0); return; }
       if (!drag || e.pointerId !== drag.id) return;
@@ -2188,13 +2203,134 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       else if (!S.q) { S.yaw += dx * k * 1.6; S.pitch = Math.max(-1.25, Math.min(1.1, S.pitch + dy * k * 1.6)); }
     });
     function up(e) {
-      if (!S.on) return; var d = drag; delete ptr[e.pointerId]; if (Object.keys(ptr).length < 2) pinch = null;
+      if (!S.on) return;
+      if (FREE.stick && e.pointerId === FREE.stick.id) { var sk = FREE.stick; FREE.stick = null; stickUI(null); if (!sk.on && performance.now() - sk.t < 600) tap(e.clientX, e.clientY); return; }
+      var d = drag; delete ptr[e.pointerId]; if (Object.keys(ptr).length < 2) pinch = null;
       if (d && e.pointerId === d.id && d.moved < 8 && performance.now() - d.t < 600) tap(e.clientX, e.clientY);
       if (!d || e.pointerId === d.id) drag = null;
     }
-    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', function (e) { delete ptr[e.pointerId]; drag = null; pinch = null; });
+    root.addEventListener('pointerup', up); root.addEventListener('pointercancel', function (e) { if (FREE.stick && e.pointerId === FREE.stick.id) { FREE.stick = null; stickUI(null); } delete ptr[e.pointerId]; drag = null; pinch = null; });
 
     var ray = new T.Raycaster(), ndc = new T.Vector2();
+    // ---------- walking freely in the music room ----------
+    // You can stand on the hall floor, the grand landing, the two curving arms, the step and the top of the dais.
+    // Walls, railings, the iron columns, the newel posts, the music box and the winding pedestal stop you, and you
+    // can't step off an edge: the ground under you may only change by about a stair's height at a time.
+    var FREE = { gy: 0, stick: null, target: null, keys: {}, stepT: 0, hintT: 0, stuck: 0 };
+    function fX(x) { return (x - L.AP.x) / .008; } function fZ(z) { return (L.AP.z - z) / .008; }
+    function armNear(A, fx, fz) {
+      var best = 1e9, bd = 0;
+      for (var i = 1; i < A.p.length; i++) {
+        var a = A.p[i - 1], b = A.p[i], ex = b[0] - a[0], ez = b[1] - a[1], l2 = ex * ex + ez * ez || 1e-9;
+        var t = Math.max(0, Math.min(1, ((fx - a[0]) * ex + (fz - a[1]) * ez) / l2)), px = a[0] + ex * t, pz = a[1] + ez * t, d2 = (fx - px) * (fx - px) + (fz - pz) * (fz - pz);
+        if (d2 < best) { best = d2; bd = A.len[i - 1] + (A.len[i] - A.len[i - 1]) * t; }
+      }
+      return { d: bd, lat: Math.sqrt(best) };
+    }
+    function inBoxFoot(x, z) { return Math.abs(x - BC.x) < B.HX + .003 && Math.abs(z - BC.z) < B.HZ + .003; }
+    function grounds(x, z) {   // the heights (feet over the hall floor) of everything you could stand on here
+      var st = B.stair, N = st && st.nav, out = []; if (!N) return out;
+      var fx = fX(x), fz = fZ(z), R = .35;
+      if (hallOK(x, z, .0032) && !N.posts.some(function (p) { return Math.hypot(fx - p[0], fz - p[1]) < p[2] + R; })) out.push(0);
+      if (fz > N.z0 + .45 && fz < N.landZ1 - .15 - .38 && Math.abs(fx) < N.landX - .45) out.push(N.LY);
+      [-1, 1].forEach(function (s2) { var A = N.arms[s2], q = armNear(A, fx, fz); if (q.lat < N.AW - .5 && q.d < A.L - .02) out.push(N.LY * (1 - q.d / A.L)); });
+      var dx = fx - fX(st.dais.x), dz2 = fz - N.cz0;
+      if (dx > N.DA - .2 && dx < N.DA + 1.0 - R && Math.abs(dz2) < N.GAP - .35) out.push(N.DH / 2);   // the front step
+      var ra = N.DA - .45 - R, rb = N.DB - .45 - R;
+      var on = Math.pow(Math.abs(dx) / ra, N.NE) + Math.pow(Math.abs(dz2) / rb, N.NE) < 1 || (dx > 0 && dx < N.DA && Math.abs(dz2) < N.GAP - .55);   // inside the brass rail, or through its opening
+      if (on && !inBoxFoot(x, z) && Math.hypot(x - N.ped.x, z - N.ped.z) > .0058) out.push(N.DH);
+      return out;
+    }
+    function groundNear(x, z, cur, tol) { var g = grounds(x, z), best = null; g.forEach(function (h) { if (Math.abs(h - cur) <= tol && (best === null || Math.abs(h - cur) < Math.abs(best - cur))) best = h; }); return best; }
+    function tryMove(dx, dz) {
+      var h = groundNear(S.x + dx, S.z + dz, FREE.gy, .65);
+      if (h !== null) { S.x += dx; S.z += dz; FREE.gy = h; return 1; }
+      var l = Math.hypot(dx, dz); if (l < 1e-9) return 0;
+      for (var k = 1; k <= 3; k++) {   // slide along whatever is in the way
+        for (var sg = -1; sg <= 1; sg += 2) {
+          var a = sg * k * .45, c = Math.cos(a), sn = Math.sin(a), ex = (dx * c - dz * sn) * Math.cos(a), ez = (dx * sn + dz * c) * Math.cos(a);
+          h = groundNear(S.x + ex, S.z + ez, FREE.gy, .65);
+          if (h !== null) { S.x += ex; S.z += ez; FREE.gy = h; return Math.cos(a); }
+        }
+      }
+      return 0;
+    }
+    function freeStart(quiet) {
+      S.auto = false; S.aimOn = false; S.q = null; document.body.classList.remove('autowalk', 'ontop', 'ondeck', 'fromcrane');
+      if (!S.inHall) enterHall(); S.mode = 'free'; FREE.target = null; FREE.stick = null; stickUI(null);
+      var g = grounds(S.x, S.z), now = (S.y - L.EYE - L.FL) / .008, best = null;
+      g.forEach(function (h) { if (best === null || Math.abs(h - now) < Math.abs(best - now)) best = h; });
+      FREE.gy = best === null ? Math.max(0, now) : best;
+      document.body.classList.add('free');
+      if (!quiet) { say('The music box hall', 'Drag to look around. Touch and hold the lower left of the screen and slide to walk, or tap a spot to walk there.'); FREE.hintT = 6; }
+    }
+    function freeStep(dt) {
+      var f = 0, r = 0, k = FREE.keys;
+      if (FREE.stick && FREE.stick.on) { f = -FREE.stick.vy; r = FREE.stick.vx; }
+      f += (k.w || k.ArrowUp ? 1 : 0) - (k.s || k.ArrowDown ? 1 : 0); r += (k.d || k.ArrowRight ? 1 : 0) - (k.a || k.ArrowLeft ? 1 : 0);
+      var SP = .036, mx = 0, mz = 0, want = 0;
+      if (f || r) {
+        FREE.target = null; var m = Math.min(1, Math.hypot(f, r)), l = Math.hypot(f, r) || 1, sy = Math.sin(S.yaw), cy = Math.cos(S.yaw);
+        mx = (sy * f - cy * r) / l * m * SP; mz = (cy * f + sy * r) / l * m * SP; want = m;
+      } else if (FREE.target) {
+        var tx = FREE.target.x - S.x, tz = FREE.target.z - S.z, d = Math.hypot(tx, tz);
+        if (d < .0025) { FREE.target = null; }
+        else {
+          var v = Math.min(SP, d * 3 + .006); mx = tx / d * v; mz = tz / d * v; want = 1;
+          var ty = Math.atan2(tx, tz); S.yaw = angLerp(S.yaw, ty, Math.min(1, dt * 2.2));   // a tap to walk turns you towards where you are going
+        }
+      }
+      if (want) {
+        var n = Math.max(1, Math.ceil(Math.hypot(mx, mz) * dt / .0012)), got = 0;
+        for (var i = 0; i < n; i++) got += tryMove(mx * dt / n, mz * dt / n);
+        got /= n;
+        if (FREE.target) { FREE.stuck = got < .25 ? FREE.stuck + dt : 0; if (FREE.stuck > .6) { FREE.target = null; FREE.stuck = 0; say(null, 'Something is in the way there.'); } }
+        FREE.stepT -= dt * got; if (got > .1 && FREE.stepT <= 0) { FREE.stepT = .44; snd('step', .35); }
+      }
+      var ey = L.FL + FREE.gy * .008 + L.EYE; S.y += (ey - S.y) * Math.min(1, dt * 9);
+      if (FREE.hintT > 0) { FREE.hintT -= dt; stickUI(FREE.stick && FREE.stick.on ? FREE.stick : 'hint'); if (FREE.hintT <= 0 && !(FREE.stick && FREE.stick.on)) stickUI(null); }
+    }
+    var stickEl = document.createElement('div'); stickEl.id = 'wkStick'; stickEl.className = 'v'; stickEl.innerHTML = '<i></i>';
+    var stickCss = document.createElement('style');
+    stickCss.textContent = '#wkStick{position:fixed;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,250,240,.55);background:rgba(20,14,8,.18);pointer-events:none;z-index:70;display:none}' +
+      '#wkStick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,250,240,.7);box-shadow:0 1px 6px rgba(0,0,0,.35)}' +
+      '#wkStick.hint{opacity:.55}';
+    document.head.appendChild(stickCss); document.body.appendChild(stickEl);
+    function stickUI(sk) {
+      if (!sk) { stickEl.style.display = 'none'; return; }
+      var hint = sk === 'hint', x = hint ? 92 : sk.x0, y = hint ? innerHeight - 150 : sk.y0;
+      stickEl.style.display = 'block'; stickEl.classList.toggle('hint', hint);
+      stickEl.style.left = x + 'px'; stickEl.style.top = y + 'px';
+      stickEl.firstChild.style.transform = hint ? '' : 'translate(' + (sk.vx * 34).toFixed(1) + 'px,' + (sk.vy * 34).toFixed(1) + 'px)';
+    }
+    addEventListener('keydown', function (e) { if (!S.on || S.mode !== 'free') return; var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if ('wasd'.indexOf(k) >= 0 || /^Arrow/.test(k)) { FREE.keys[k] = 1; e.preventDefault(); } });
+    addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; delete FREE.keys[k]; });
+    addEventListener('blur', function () { FREE.keys = {}; });
+    function onLanding() { return S.mode === 'free' && Math.abs(FREE.gy - B.stair.nav.LY) < .05; }
+    function nearTo(p, r) { return Math.hypot(p.x - S.x, p.z - S.z) < r; }
+    function freeTap(wheelHit) {
+      var st = B.stair;
+      var h = ray.intersectObjects([st.exitProxy, B.hallFloor, B.deck, B.lid].concat(boxMeshes(), blockers), false)[0];
+      if (wheelHit && (!h || wheelHit.distance <= h.distance)) {
+        if (nearTo(st.pedOut, .05)) windByHand();
+        else say('The brass winding wheel', 'Walk up to it, on the dais beside the box, then tap it to wind the music box.');
+        return;
+      }
+      if (!h) return;
+      if (h.object === st.exitProxy) {
+        if (onLanding()) goUp(); else say('The doors to the stair tower', 'Climb either staircase to the landing, then tap these doors to go back up.');
+        return;
+      }
+      if (h.object === B.lid || boxMeshes().indexOf(h.object) >= 0) {
+        if (FREE.gy < 1.2 && nearTo(st.Dend, .055)) { S.mode = 'lower'; S.y = L.FL + L.EYE; onBox(); document.body.classList.remove('free'); return; }
+        say('The music box', 'Walk up to the front step of the dais, then tap the box to climb its ladder onto the top.');
+        return;
+      }
+      var p = HG.worldToLocal(h.point.clone()), hy = (p.y - L.FL) / .008, g = grounds(p.x, p.z), best = null;
+      g.forEach(function (q) { if (Math.abs(q - hy) < .6 && (best === null || Math.abs(q - hy) < Math.abs(best - hy))) best = q; });
+      if (best === null) { say(null, 'Tap the floor, a stair or the landing to walk there.'); return; }
+      FREE.target = { x: p.x, z: p.z }; FREE.stuck = 0;
+    }
     function boxMeshes() { var a = []; mbM.traverse(function (o) { if (o.isMesh) a.push(o); }); return a; }
     var blockers = [];
     function findBlockers() { blockers.length = 0;
@@ -2221,6 +2357,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.q) return;
       var wheelHit = ray.intersectObject(B.wheelProxy, false)[0];
       if (S.mode === 'ride') { if (wheelHit) windByHand(); return; }
+      if (S.mode === 'free') { freeTap(wheelHit); return; }
       if (S.mode === 'lid' && S.hideMode) { hidePartAt(ray); return; }
       if (S.mode === 'lid') {
         var lh = ray.intersectObject(B.lid, false)[0];
@@ -2341,6 +2478,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       leave: function () { leave(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
       _phys: function () { return PHS; },   // for checking the mechanics
+      _free: function () { return { FREE: FREE, start: freeStart, grounds: grounds, S: S, nav: B.stair && B.stair.nav, st: B.stair, tap: freeTap }; },
       _wind: function () { windByHand(); }, _goUp: function () { goUp(); }, _toLanding: function (cb) { toLanding(cb); }, _fromLanding: function (cb) { fromLanding(cb); },
       _route: function (a, b) { return hallRoute(a, b); }, _ok: function (x, z, m) { return hallOK(x, z, m); }, _segOK: function (a, b) { return segOK(a, b); },
       climb: function (cb) { climb(cb); }, onBox: function (cb) { onBox(cb); }, getDown: function () { getDown(); },
@@ -2350,6 +2488,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         dt = Math.min(.05, dt || .016); S.t += dt;
         if (S.hatchV) { S.hatch = Math.max(0, Math.min(1, S.hatch + (S.hatchV > 0 ? 1 : -1) * dt / 1.1)); if (S.hatch >= 1 || S.hatch <= 0) S.hatchV = 0; }
         B.lidPivot.rotation.z = ease(S.hatch) * 1.86;
+        if (S.mode === 'free' && !S.q) freeStep(dt);
+        else if ((S.mode === 'lower' || S.mode === 'landing') && S.inHall && !S.q && !S.auto && !(TOUR && !TOUR.stop) && B.stair && B.stair.nav) freeStart(true);
+        if (S.mode !== 'free' && document.body.classList.contains('free')) { document.body.classList.remove('free'); FREE.stick = null; stickUI(null); }
         if (S.mode === 'ride' && !S.q) rideStep(dt);
         else if (S.mode === 'park') parkStep(dt);
         else stepQueue(dt);
