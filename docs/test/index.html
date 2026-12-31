@@ -103,8 +103,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         return s;
       }
       // how strong the parts are: the spring is made strong enough to pluck the heaviest chord with plenty to spare
-      var Lmax = 0;
-      TU.forEach(function (t) { for (var q = 0; q < 24000; q++) { var th = q / 24000 * TAU; Lmax = Math.max(Lmax, load(t, first(t, th), th)); } });
+      var Lmax = D.__Lmax || 0;   // worked out once per box and kept: it takes a moment, and the box is set up again each time it starts
+      if (!Lmax) { TU.forEach(function (t) { for (var q = 0; q < 24000; q++) { var th = q / 24000 * TAU; Lmax = Math.max(Lmax, load(t, first(t, th), th)); } }); try { D.__Lmax = Lmax; } catch (e) { } }
       var TF = 3.5 * Lmax, TK = .004 * TF, TST = .008 * TF, W1 = .04, FS = 1.2, TJ = .06 * Lmax, SHM = .45, SHF = 6, SHT = .6;
       function spring(w) { return w <= 0 ? 0 : TF * (.82 + .18 * w) * Math.min(1, w / W1); }   // over about its last quarter tune the spring's push fades away to nothing
       TU.forEach(function (t) { t.c = Math.max(1e-6, spring(.5) - TK - t.Eavg) / (t.w0 * t.w0); t.J = 2 * t.c * t.w0 * .01; });   // the fan sets the tune's own speed at half wind; it gets up to speed in about a hundredth of a second
@@ -162,17 +162,24 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         var n = 0;
         while (P.t < tEnd - 1e-9 && n < 200000) {
           P.step(Math.min(.001, tEnd - P.t), onRel); n++;
-          if (!P.hist.length || P.t - P.hist[P.hist.length - 1][0] >= .004) {
-            var s = camS(P.th);
-            P.hist.push([P.t, P.revs * TAU + P.th, s >= 1 ? next() : P.tune, P.tune + s, P.w, P.th, P.tune]);
-            if (P.hist.length > 600) P.hist.splice(0, 200);
-          }
+          if (!P.hist.length || P.t - P.hist[P.hist.length - 1][0] >= .004) rec();
         }
+        if (P.hist.length && P.hist[P.hist.length - 1][0] < P.t - 1e-9) rec();   // and where it is right now, so slow motion runs smoothly
       };
+      function rec() {
+        var s = camS(P.th);
+        P.hist.push([P.t, P.revs * TAU + P.th, s >= 1 ? next() : P.tune, P.tune + s, P.w, P.th, P.tune]);
+        if (P.hist.length > 900) P.hist.splice(0, 300);
+      }
       P.at = function (t) {   // where everything was at time t (for drawing, which runs a little behind the sound)
         var h = P.hist; if (!h.length) return { th: P.revs * TAU + P.th, tune: P.tune, cam: P.camPos(), w: P.w, a: P.th, play: P.tune };
         var i = h.length - 1; while (i > 0 && h[i][0] > t) i--;
-        var r = h[i]; return { th: r[1], tune: r[2], cam: r[3], w: r[4], a: r[5], play: r[6] };
+        var r = h[i], q = h[i + 1];
+        if (q && q[0] > r[0] && t > r[0] && q[2] === r[2] && q[6] === r[6]) {   // between two moments: in between, so nothing jumps however slowly it runs
+          var f = Math.min(1, (t - r[0]) / (q[0] - r[0])), aa = q[5] >= r[5] ? r[5] + (q[5] - r[5]) * f : r[5];
+          return { th: r[1] + (q[1] - r[1]) * f, tune: r[2], cam: r[3] + (q[3] - r[3]) * f, w: r[4] + (q[4] - r[4]) * f, a: aa, play: r[6] };
+        }
+        return { th: r[1], tune: r[2], cam: r[3], w: r[4], a: r[5], play: r[6] };
       };
       P.tunes = TU;
       return P;
@@ -1224,7 +1231,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     szBox.innerHTML = '<div class="szTop"><span>Music box size</span><b id="wkSizeV"></b></div>' +
       '<div id="wkSizeT" role="slider" tabindex="0" aria-label="Music box size" aria-valuemin="50" aria-valuemax="100"><i id="wkSizeF"></i><s id="wkSizeK"></s></div>' +
       '<div class="szRow"><button type="button" id="wkTune" aria-pressed="false">Repeat this tune</button><span id="wkTuneV"></span></div>' +
-      '<div class="szRow"><button type="button" id="wkSlow" aria-pressed="false">Real speed</button></div>' +
+      '<div class="szRow szSlow"><button type="button" id="wkSlow" aria-pressed="false">Real speed</button></div>' +
       '<div class="szTop szCut"><span>Cut away</span><b id="wkCutV">0%</b></div>' +
       '<div id="wkCutT" class="szCut" role="slider" tabindex="0" aria-label="Cut away from the top" aria-valuemin="0" aria-valuemax="100"><i id="wkCutF"></i><s id="wkCutK"></s></div>' +
       '<div class="szRow szCut szBtns"><button type="button" id="wkHide" aria-pressed="false">Tap parts to hide</button><button type="button" id="wkShow">Show all</button></div>';
@@ -1964,6 +1971,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     // the hall and its music box: not drawn while you are in the cellar or on the hatch stairs
     var hallParts = null, hallOn = true;
     function hallShow(on) {
+      if (G.PRELOAD) return;   // the test copy that loads everything: nothing is ever hidden
       if (on === hallOn) return;
       if (!hallParts) {
         hallParts = []; var bx = new T.Box3(), inv = new T.Matrix4(); mbG.updateMatrixWorld(true); inv.copy(mbG.matrixWorld).invert();
@@ -1981,6 +1989,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function cull(on) {
       if (on === !!culled) return;
       if (EXPLORE && save && save.lights) save.lights.forEach(function (l) { l[0].intensity = on ? l[1] * .25 : l[1]; });
+      if (G.PRELOAD) { culled = on ? [] : null; return; }
       if (on) {
         culled = []; var Qt = mbG.parent;
         if (Qt) Qt.children.forEach(function (o) { if (o !== mbG) { culled.push([o, o.visible]); o.visible = false; } });
@@ -2038,6 +2047,11 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       V.dirty && V.dirty();
     }
     go.onclick = enter;
+    if (EXPLORE) {   // the explore page keeps the music room clear: only the slow motion button, small, in the corner
+      var xcss = document.createElement('style');
+      xcss.textContent = '#wkSize{padding:6px!important;background:transparent!important;box-shadow:none!important;border:0!important}#wkSize>:not(.szSlow){display:none!important}#wkSize .szSlow{margin:0!important}';
+      document.head.appendChild(xcss);
+    }
     document.getElementById('wkLeave').onclick = leave; if (EXPLORE) document.getElementById('wkLeave').style.setProperty('display', 'none', 'important');
     document.getElementById('wkOut').onclick = getOut;
     var stepBtn = document.getElementById('wkStep'); stepBtn.onclick = stepOut;
@@ -6992,8 +7006,11 @@ three/build/three.module.js:
     sc.traverse(function (o) { vis.set(o, o.visible); if (o.isLight) lights.set(o, o.intensity); });
     sc.traverse(function (o) { if (!cc && o.material && !Array.isArray(o.material) && o.material.color) cc = o.material.color.clone(); });
     if (cc) ren.getClearColor(cc);
-    var ge = window.__ge ? window.__ge() : null;
-    return { vis: vis, lights: lights, bg: sc.background, cc: cc, ca: ren.getClearAlpha(), pr: ren.getPixelRatio(),
+    var ge = window.__ge ? window.__ge() : null, els = [];
+    [].forEach.call(document.querySelectorAll('body>*'), function (el) { els.push([el, el.style.display]); });   // the cut-open view hides the house's own buttons
+    var cEl = document.getElementById('c');
+    return { vis: vis, lights: lights, bg: sc.background, cc: cc, ca: ren.getClearAlpha(), pr: ren.getPixelRatio(), els: els, cbg: cEl ? cEl.style.background : '',
+      hs: window.__hs ? window.__hs() : null,
       ge: ge ? { dark: ge.dark && ge.dark.value, house: ge.house && ge.house.value } : null };
   }
   function setGe(g) { var ge = window.__ge ? window.__ge() : null; if (!ge || !g) return; if (ge.dark) ge.dark.value = g.dark; if (ge.house) ge.house.value = g.house; }
@@ -7003,6 +7020,11 @@ three/build/three.module.js:
     late.forEach(function (o) { o.visible = false; });   // what the cut-open view and the level below added: not drawn in the house
     S.lights.forEach(function (v, o) { o.intensity = v; });
     sc.background = S.bg; if (S.cc) ren.setClearColor(S.cc, S.ca); setGe(S.ge);
+    if (hideNew) {   // the house as it was: its buttons, its canvas, and where it thinks you are
+      (S.els || []).forEach(function (q) { q[0].style.display = q[1]; });
+      var cEl = document.getElementById('c'); if (cEl) cEl.style.background = S.cbg || '';
+      if (S.hs && window.__hsSet) { try { window.__hsSet(S.hs); } catch (e) { } }
+    }
   }
   var UP = null, DOWN = null;
   function poseNow() {
@@ -7044,6 +7066,29 @@ three/build/three.module.js:
     try { window.walkInit && walkInit(); } catch (e) { console.error('hatch: walk', e); }
     window.viewReady = true;
     startWalk(then);
+  };
+  // The test copy that loads everything: while the page starts, the level below is built once, every material and
+  // texture is made ready for the graphics chip, and the house is put back as it was, so going down later has nothing to load.
+  var prepped = false;
+  window.hatchPrep = function () {
+    if (prepped || DOWN) return; prepped = true;
+    var t0 = performance.now(), d = D(), ren = V0(d.ren), sc = V0(d.scene), sz = { x: 0, y: 0, set: function (a, b) { this.x = a; this.y = b; } };
+    try { ren.getSize(sz); } catch (e) { }
+    try {
+      UP = snap(); window.hold = true; window.v3off = true;
+      try { view3d(); } catch (e) { console.error('prep: 3D view', e); }
+      try { window.walkInit && walkInit(); } catch (e) { console.error('prep: walk', e); }
+      DOWN = snap(); DOWN.diff = []; DOWN.vis.forEach(function (v, o) { if (!UP.vis.has(o) || UP.vis.get(o) !== v) DOWN.diff.push([o, v]); });
+      var all = []; sc.traverse(function (o) { all.push([o, o.visible]); o.visible = true; });   // everything drawable, so every material is made ready
+      try { if (window.V && V.cam) ren.compile(sc, V.cam); } catch (e) { console.error('prep: compile below', e); }
+      try { if (ren.initTexture) { var seen = new Set(); sc.traverse(function (o) { [].concat(o.material || []).forEach(function (m) { if (!m) return; ['map', 'alphaMap', 'emissiveMap', 'envMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap'].forEach(function (k) { var t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { ren.initTexture(t); } catch (e) { } } }); }); }); } } catch (e) { }
+      all.forEach(function (q) { q[0].visible = q[1]; });
+      restore(UP, true); ren.setPixelRatio(UP.pr); if (sz.x) ren.setSize(sz.x, sz.y, false);   // the drawing size as the house had it
+      try { ren.compile(sc, V0(d.cam)); } catch (e) { console.error('prep: compile house', e); }   // the house's own materials, as the house draws them
+    } catch (e) { console.error('prep', e); }
+    window.hold = false; window.viewReady = false; document.body.classList.remove('up');
+    try { d.draw(); } catch (e) { }
+    window.__prepMs = performance.now() - t0;
   };
   // back up the stairs: the walk ends standing where you tapped the trapdoor, and the house takes over from there
   window.hatchUp = function () {
@@ -7105,6 +7150,7 @@ three/build/three.module.js:
   addEventListener('click', function (e) { if (lid && lid.visible && hitLid(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); } }, true);
   setInterval(function () {
     var on = inCellar(), d = D();
+    if (window.PRELOAD && !prepped && d && window.ready3 && window.view3d && window.walkInit) setTimeout(window.hatchPrep, 0);
     if (!lid && d && window.ready3 && lidTry < 50) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
     var see = false; try { see = on && d.inside() > 0; } catch (e) { }
     if (lid && lid.visible !== see) { lid.visible = see; try { d.draw(); } catch (e) { } }
