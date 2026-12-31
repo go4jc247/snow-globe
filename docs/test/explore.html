@@ -7187,7 +7187,7 @@ three/build/three.module.js:
       if (d.lvl() !== 1) { d.bedNow(1, 1); d.run(1); d.goDown(); d.run(16); }
     } catch (e) { console.error('spring shortcut: house', e); }
     window.hatchDown();
-    (function go(k) { if (window.WK && WK.spring) { try { WK.spring(); } catch (e) { console.error('spring shortcut', e); } return; } if (k < 60) setTimeout(function () { go(k + 1); }, 150); })(0);
+    (function go(k) { if (window.WK && WK.spring) { try { WK.spring(); } catch (e) { console.error('spring shortcut', e); } return; } if (k < 200) setTimeout(function () { go(k + 1); }, 150); })(0);
   })(0);
   setInterval(function () {
     var on = inCellar(), d = D();
