@@ -1550,6 +1550,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       for (var i = 1; i <= n; i++) { var t = i / n, x = a.x + (to.x - a.x) * t, z = a.z + (to.z - a.z) * t; if (!ok(x, z)) break; last = { x: x, z: z }; }
       return [last];
     }
+    // the gold key outside and this wheel are on one shaft: when the key winds, the wheel turns with it, turn for turn
+    var wsLast = 0;
+    G.__wheelSync = function (cur) {
+      if (!B || !B.wheelSpin) return;
+      var d = cur - wsLast; if (d < 0) d = cur; wsLast = cur;
+      B.wheelSpin.rotation.z -= d * Math.PI * 2;
+    };
     function windByHand(any) {   // any: a tap on the wheel winds it from wherever you can see it
       var c = new T.Vector3(); B.wheel.getWorldPosition(c); mbG.worldToLocal(c);
       var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = any || ((S.mode === 'lower' || S.mode === 'free') && d < .06) || (S.mode === 'lid' && d < .075);
@@ -1561,9 +1568,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.wind) return;
       if (SPRING.wind > 0 && !SPRING.paused) { SPRING.paused = true; try { mbM.setRunning(false); } catch (e) { } MB.t0 = null; say('Paused', 'The music box stopped where it was. Tap the winding wheel again to carry on.'); return; }
       if (SPRING.wind >= .999) { SPRING.paused = false; MB.lastB = null; try { mbM.setRunning(true); } catch (e) { } say('Playing', 'It was already fully wound, so it carries on from where it stopped.'); return; }
-      var w0 = SPRING.wind, w1 = Math.min(1, w0 + .25);   // a quarter of a full wind each time: one and a half turns
-      S.wind = { t: 0, w0: w0, w1: w1, clicks: 0, ang0: -B.wheelSpin.rotation.z };
-      say('Winding by hand', 'Turning the winding wheel. The chain under the floor turns the spring arbor. Tap again to wind it more.');
+      // one tap winds all the way: one full turn of the wheel for each turn of the spring, ending with part of a turn if that is all it takes
+      var w0 = SPRING.wind, w1 = 1, turns = (w1 - w0) * 6;
+      S.wind = { t: 0, w0: w0, w1: w1, turns: turns, dur: Math.max(.5, turns * .76), done: 0, ang0: -B.wheelSpin.rotation.z };
+      say('Winding by hand', 'Turning the winding wheel ' + (Math.round(turns * 10) / 10) + ' turns, to a full wind. The chain under the floor turns the spring arbor, and the gold key outside turns with it.');
     }
     function audio() { try { return (window.__snd && window.__snd.au) ? window.__snd.au() : null; } catch (e) { return null; } }
     function unlockAudio() { var a = audio(); if (a && a.state !== 'running') { try { a.resume(); } catch (e) { } } }
@@ -2553,11 +2561,14 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         if (EXPLORE) hallShow(S.mode !== 'cellar' && toL(S.x, S.z).z < L.ST_BOT + .006);
         if (S.mode === 'lower' && !S.inHall && hallOK(S.x, S.z, .002)) enterHall();
         if (S.wind) {
-          var W = S.wind; W.t += dt; var e0 = Math.min(1, W.t / 1.4), e = e0 * e0 * (3 - 2 * e0);   // eases in and out
-          B.wheelSpin.rotation.z = -(W.ang0 || 0) - e * Math.PI * 2;
-          if (W.t > W.clicks * .2) { W.clicks++; snd('knob', .5); }
+          var W = S.wind; W.t += dt; var e0 = Math.min(1, W.t / W.dur), e = e0 < .12 ? e0 * e0 / .24 : e0 > .88 ? 1 - (1 - e0) * (1 - e0) / .24 : (e0 - .06) / .88;   // eases in and out, steady in between
+          var cur = W.turns * e;
+          B.wheelSpin.rotation.z = -(W.ang0 || 0) - cur * Math.PI * 2;
+          if (Math.floor(cur * 4) > Math.floor(W.done * 4)) snd('knob', .5);   // the click four times a turn
+          try { if (window.__keyTurn) window.__keyTurn((cur - W.done) * Math.PI * 2); } catch (x) { }   // the gold key outside is on the same shaft: it turns with the wheel
+          W.done = cur;
           SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); setW(SPRING.wind);
-          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
+          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Fully wound: 6 of 6 turns. Tap the wheel while it plays to pause it.'); }
         }
         if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
