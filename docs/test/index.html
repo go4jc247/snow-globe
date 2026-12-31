@@ -7021,6 +7021,7 @@ three/build/three.module.js:
     S.lights.forEach(function (v, o) { o.intensity = v; });
     sc.background = S.bg; if (S.cc) ren.setClearColor(S.cc, S.ca); setGe(S.ge);
     if (hideNew) {   // the house as it was: its buttons, its canvas, and where it thinks you are
+      try { if (window.V && window.V.pl) window.V.pl.forEach(function (p) { if (p) p.constant = 9; }); } catch (e) { }   // and no cut: the cut-open view starts with the top of the globe sliced off
       (S.els || []).forEach(function (q) { q[0].style.display = q[1]; });
       var cEl = document.getElementById('c'); if (cEl) cEl.style.background = S.cbg || '';
       if (S.hs && window.__hsSet) { try { window.__hsSet(S.hs); } catch (e) { } }
@@ -7078,9 +7079,10 @@ three/build/three.module.js:
       UP = snap(); window.hold = true; window.v3off = true;
       try { view3d(); } catch (e) { console.error('prep: 3D view', e); }
       try { window.walkInit && walkInit(); } catch (e) { console.error('prep: walk', e); }
+      try { if (window.V && window.V.pl) window.V.pl.forEach(function (p) { if (p) p.constant = 9; }); } catch (e) { }   // nothing sliced away
       DOWN = snap(); DOWN.diff = []; DOWN.vis.forEach(function (v, o) { if (!UP.vis.has(o) || UP.vis.get(o) !== v) DOWN.diff.push([o, v]); });
       var all = []; sc.traverse(function (o) { all.push([o, o.visible]); o.visible = true; });   // everything drawable, so every material is made ready
-      try { if (window.V && V.cam) ren.compile(sc, V.cam); } catch (e) { console.error('prep: compile below', e); }
+      try { if (window.V && window.V.cam) ren.compile(sc, window.V.cam); } catch (e) { console.error('prep: compile below', e); }
       try { if (ren.initTexture) { var seen = new Set(); sc.traverse(function (o) { [].concat(o.material || []).forEach(function (m) { if (!m) return; ['map', 'alphaMap', 'emissiveMap', 'envMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap'].forEach(function (k) { var t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { ren.initTexture(t); } catch (e) { } } }); }); }); } } catch (e) { }
       all.forEach(function (q) { q[0].visible = q[1]; });
       restore(UP, true); ren.setPixelRatio(UP.pr); if (sz.x) ren.setSize(sz.x, sz.y, false);   // the drawing size as the house had it
