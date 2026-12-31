@@ -1550,9 +1550,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       for (var i = 1; i <= n; i++) { var t = i / n, x = a.x + (to.x - a.x) * t, z = a.z + (to.z - a.z) * t; if (!ok(x, z)) break; last = { x: x, z: z }; }
       return [last];
     }
-    function windByHand() {
+    function windByHand(any) {   // any: a tap on the wheel winds it from wherever you can see it
       var c = new T.Vector3(); B.wheel.getWorldPosition(c); mbG.worldToLocal(c);
-      var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = ((S.mode === 'lower' || S.mode === 'free') && d < .06) || (S.mode === 'lid' && d < .075);
+      var d = Math.hypot(c.x - S.x, c.y - S.y, c.z - S.z), near = any || ((S.mode === 'lower' || S.mode === 'free') && d < .06) || (S.mode === 'lid' && d < .075);
       if (!near) {
         if (S.mode === 'lower') { var po = B.stair.pedOut; play(walkKeys(route(po), L.FL + L.EYE, -.1), function () { play([{ yaw: Math.atan2(c.x - S.x, c.z - S.z), pitch: -.45, d: .6 }], windByHand); }); return; }
         if (S.mode === 'landing') { fromLanding(windByHand); return; }
@@ -2349,11 +2349,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function nearTo(p, r) { return Math.hypot(p.x - S.x, p.z - S.z) < r; }
     function freeTap(wheelHit) {
       var st = B.stair;
-      var h = ray.intersectObjects([st.exitProxy, B.hallFloor, B.deck, B.lid].concat(boxMeshes(), blockers), false)[0];
-      if (wheelHit && (!h || wheelHit.distance <= h.distance)) {
-        if (nearTo(st.pedOut, .05)) windByHand();
-        else say('The brass winding wheel', 'Walk up to it, on the dais beside the box, then tap it to wind the music box.');
-        return;
+      var h = ray.intersectObjects([st.exitProxy, B.hallFloor, B.deck, B.lid].concat(boxMeshes(), blockers), false).filter(function (x) { return !isWheelPart(x.object); })[0];
+      if (wheelHit) {   // in view and tapped: wind it
+        windByHand(true); return;
       }
       if (!h) return;
       if (h.object === st.exitProxy) {
@@ -2373,16 +2371,29 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function boxMeshes() { var a = []; mbM.traverse(function (o) { if (o.isMesh) a.push(o); }); return a; }
     var blockers = [];
     function findBlockers() { blockers.length = 0;
-    HG.traverse(function (o) { if (o.isMesh && o !== B.hallFloor && o !== B.tunFloor && o.material && o.material.visible !== false && !(o.parent === B.scaf)) blockers.push(o); });
+    HG.traverse(function (o) { if (o.isMesh && o !== B.hallFloor && o !== B.tunFloor && o.material && o.material.visible !== false && !(o.material.transparent && o.material.opacity < .6) && !(o.parent === B.scaf)) blockers.push(o); });   // see-through glows, like the light from the dome, don't stop a tap
     }
     findBlockers();
     // the overview's Cut and Slice also cut through the music box, so its works show from outside too
     try { (function () { var pls = (V.pl || []).filter(Boolean); if (!pls.length) return; mbM.traverse(function (o) { if (!o.isMesh) return; [].concat(o.material || []).forEach(function (m) { var c = (m.clippingPlanes || []).slice(); pls.forEach(function (q) { if (c.indexOf(q) < 0) c.push(q); }); m.clippingPlanes = c; m.needsUpdate = true; }); }); })(); } catch (e) { }
+    // the wheel is small from across the room, so a tap counts on it when it lands within a finger's width of it on screen
+    function wheelPick(cx, cy) {
+      var w = new T.Vector3(); B.wheelProxy.getWorldPosition(w); var dist = w.distanceTo(cam.position), q = w.clone().project(cam);
+      if (q.z > 1 || q.z < -1) return null;
+      var px = (q.x + 1) / 2 * innerWidth, py = (1 - q.y) / 2 * innerHeight;
+      var e = w.clone().add(cam.up.clone().multiplyScalar(.006 * mbG.getWorldScale(new T.Vector3()).x)).project(cam), rad = Math.hypot((e.x - q.x) / 2 * innerWidth, (e.y - q.y) / 2 * innerHeight);   // the wheel's size on screen
+      if (Math.hypot(px - cx, py - cy) > Math.max(34, rad * 1.3)) return null;
+      var dir = w.clone().sub(cam.position).normalize(), rc = new T.Raycaster(cam.position.clone(), dir, .001, dist * .97);
+      var b = rc.intersectObjects(blockers.concat(boxMeshes()), false).filter(function (h) { return !isWheelPart(h.object); })[0];   // hidden behind something: not a tap on it
+      return b ? null : { distance: dist, object: B.wheelProxy };
+    }
+    function isWheelPart(o) { for (var p = o; p; p = p.parent) if (p === B.wheel) return true; return false; }
     function tap(cx, cy) {
       ndc.set(cx / innerWidth * 2 - 1, 1 - cy / innerHeight * 2);
       HG.updateMatrixWorld(true);
       ray.setFromCamera(ndc, cam); ray.near = .001; ray.far = 2;
-      if (S.mode === 'comb') return;
+      var wheelHit = wheelPick(cx, cy);
+      if (S.mode === 'comb') { if (wheelHit) windByHand(true); return; }
       if (S.auto) {
         if (S.mode === 'anim') { say(null, 'Taking you to the landing. Tap while you are on it, or once you are down on the floor, to look around on your own.'); return; }
         stopAuto(); return;
@@ -2394,8 +2405,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         return;
       }
       if (S.q) return;
-      var wheelHit = ray.intersectObject(B.wheelProxy, false)[0];
-      if (S.mode === 'ride') { if (wheelHit) windByHand(); return; }
+      if (S.mode === 'ride') { if (wheelHit) windByHand(true); return; }
       if (S.mode === 'free') { freeTap(wheelHit); return; }
       if (S.mode === 'lid' && S.hideMode) { hidePartAt(ray); return; }
       if (S.mode === 'lid') {
@@ -2407,7 +2417,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         return;
       }
       if (S.mode === 'deck') {
-        if (wheelHit) { windByHand(); return; }
+        if (wheelHit) { windByHand(true); return; }
         var dh = ray.intersectObjects([B.deck].concat(boxMeshes()), false)[0];
         if (!dh) return;
         if (dh.object !== B.deck) { say(null, 'The cylinder, comb and wheels of the music box, right in front of you. Tap the platform to walk along it.'); return; }
@@ -2420,7 +2430,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       function inDais(p) { var ex = Math.abs(p.x - st.dais.x) / st.dais.a, ez = Math.abs(p.z - st.dais.z) / st.dais.b; return Math.pow(ex, st.dais.n) + Math.pow(ez, st.dais.n) < 1.05; }
       if (S.mode === 'landing') {
         var hl = ray.intersectObjects([st.exitProxy, B.hallFloor, B.deck, B.lid].concat(boxMeshes(), blockers), false)[0];
-        if (wheelHit && (!hl || wheelHit.distance <= hl.distance)) { windByHand(); return; }
+        if (wheelHit && (!hl || wheelHit.distance <= hl.distance)) { windByHand(true); return; }
         if (!hl) return;
         if (hl.object === st.exitProxy) { goUp(); return; }
         var pl = HG.worldToLocal(hl.point.clone());
@@ -2434,7 +2444,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var cand = [B.stairsProxy, B.doorProxy, B.tunFloor, B.hallFloor, st.exitProxy, st.towerProxy, B.lid, B.deck].concat(st.proxies, boxMeshes(), blockers);
       var hits = ray.intersectObjects(cand, false);
       var hit = hits[0]; if (G.WALK_DEBUG) console.log('tap hit', hit && (hit.object.name || hit.object.geometry.type), S.mode, !!S.q);
-      if (wheelHit && (!hit || wheelHit.distance <= hit.distance)) { windByHand(); return; }
+      if (wheelHit && (!hit || wheelHit.distance <= hit.distance)) { windByHand(true); return; }
       if (!hit) return;
       var o = hit.object, p = HG.worldToLocal(hit.point.clone());
       if (st.proxies.indexOf(o) >= 0 || o === st.towerProxy || o === st.exitProxy) { toLanding(); return; }

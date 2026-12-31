@@ -15,7 +15,7 @@ const FILES = [
   "scene-texture-5.jpg",
   "scene-texture-6.jpg"
 ];
-const CACHE = 'globe-test-73c9d50ae4';
+const CACHE = 'globe-test-bc26da1968';
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE);
   await Promise.all(FILES.map(async u => { const r = await fetch(u, { cache: 'reload' }); if (!r.ok) throw new Error(u + ': ' + r.status); await c.put(u, r); }));
