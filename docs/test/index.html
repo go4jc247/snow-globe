@@ -1552,6 +1552,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     // the gold key outside and this wheel are on one shaft: when the key winds, the wheel turns with it, turn for turn
     var wsLast = 0;
+    G.__wheelBack = function (d) { if (B && B.wheelSpin) B.wheelSpin.rotation.z += d; };   // the key turning back upstairs while it plays
     G.__wheelSync = function (cur) {
       if (!B || !B.wheelSpin) return;
       var d = cur - wsLast; if (d < 0) d = cur; wsLast = cur;
@@ -1790,7 +1791,12 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         mbM.setCyl(st.th, st.tune, st.cam); CYL = { th: st.th, tune: st.tune, cam: st.cam }; MB = { ok: false }; mbPrep();
         if (S.mode !== 'comb') say(null, 'In the gap at the end of the turn, the finger on the arbor turned the star wheel and the snail cam pushed the cylinder over to ' + (MB.names2[MB.song] || 'the next tune') + '.');
       }
+      var dth = CYL ? st.th - CYL.th : 0;
       mbM.setCyl(st.th, st.tune, st.cam); CYL = { th: st.th, tune: st.tune, cam: st.cam };
+      if (dth > 0 && dth < 1) {   // as the spring lets down, the wheel and the gold key turn back together, one turn for each turn of the cylinder
+        B.wheelSpin.rotation.z += dth;
+        try { if (window.__keyTurn) window.__keyTurn(-dth); } catch (e) { }
+      }
       S.beat = st.th / (Math.PI * 2) * MB.BA;   // runs on from turn to turn, for the comb's blur
       SPRING.wind = PHS.w; SPRING.song = st.play; SPRING.beat = st.a / (Math.PI * 2) * PHS.tunes[st.play].rb;
       MB.wq = (MB.wq || 0) + dt; if (MB.wq > .25) { MB.wq = 0; setW(st.w); }   // the spring and stop star follow a few times a second
