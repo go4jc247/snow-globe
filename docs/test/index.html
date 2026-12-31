@@ -1403,7 +1403,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         keys.push({ yaw: L.ACC.turn, pitch: .35, d: .6 });
         keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); } });
         keys.push({ pitch: -.3, d: .5 });
-        play(keys, function () { S.mode = 'cellar'; S.door = 0; B.doorPivot.rotation.y = 0; say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
+        if (EXPLORE && G.hatchUp && startL && Math.hypot(startL.x - STP.x, startL.z - STP.z) < .09) {
+          var sl = startL, yw = S.yaw;
+          keys.push({ x: sl.x, z: sl.z, y: sl.y, d: Math.max(.6, Math.hypot(sl.x - STP.x, sl.z - STP.z) / .02), lin: 1, steps: 1, pitch: 0 });
+          keys.push({ yaw: yw + Math.atan2(Math.sin(sl.yaw - yw), Math.cos(sl.yaw - yw)), pitch: sl.pitch, d: .7 });
+        }
+        play(keys, function () { S.mode = 'cellar'; S.door = 0; B.doorPivot.rotation.y = 0;
+          if (EXPLORE && G.hatchUp) { S.hatchV = -1; snd('creak', .5); setTimeout(function () { S.hatch = 0; S.hatchV = 0; G.hatchUp(); }, 1150); return; } say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
       }
       say('Going up', 'Back up through the stair tower to the cellar.');
       leaveHall();
@@ -1924,7 +1930,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       leaveHall(); BL = null;
       mbG.remove(HG); disposeTree(HG);
       B = makeLevel(sizeBox(k)); mbG.add(B.HG);
-      HG = B.HG; BC = B.BC; cr = B.cr; crS = B.crState;
+      HG = B.HG; BC = B.BC; cr = B.cr; crS = B.crState; hallParts = null; hallOn = true;
       findBlockers();
       B.fx.visible = S.on; B.doorPivot.rotation.y = door >= 1 ? -Math.PI / 2 : 0;
       document.body.classList.remove('ride', 'atdeck', 'ondeck', 'ontop', 'fromcrane');
@@ -1947,8 +1953,26 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       ], function () { S.door = 1; say('The crew corridor', 'The music box hall is just ahead.'); then && then(); });
     }
     var culled = null;
+    // the hall and its music box: not drawn while you are in the cellar or on the hatch stairs
+    var hallParts = null, hallOn = true;
+    function hallShow(on) {
+      if (on === hallOn) return;
+      if (!hallParts) {
+        hallParts = []; var bx = new T.Box3(), inv = new T.Matrix4(); mbG.updateMatrixWorld(true); inv.copy(mbG.matrixWorld).invert();
+        var pick = function (o) {
+          if (o === B.fx || o === G.mbW || o === G.mbF) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.applyMatrix4(inv);
+          if (bx.max.z < L.ST_BOT - .002) hallParts.push(o);   // wholly beyond the foot of the stairs
+        };
+        HG.children.forEach(function (o) { if (o !== B.ACC) pick(o); });
+        mbG.children.forEach(function (o) { if (o !== HG) pick(o); });
+      }
+      hallOn = on;
+      hallParts.forEach(function (o) { if (on) { if (o.__hv !== undefined) { if (!o.visible) o.visible = o.__hv; delete o.__hv; } } else { o.__hv = o.visible; o.visible = false; } });
+      V.dirty && V.dirty();
+    }
     function cull(on) {
       if (on === !!culled) return;
+      if (EXPLORE && save && save.lights) save.lights.forEach(function (l) { l[0].intensity = on ? l[1] * .25 : l[1]; });
       if (on) {
         culled = []; var Qt = mbG.parent;
         if (Qt) Qt.children.forEach(function (o) { if (o !== mbG) { culled.push([o, o.visible]); o.visible = false; } });
@@ -1962,21 +1986,31 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function enter() {
       if (S.on) return;
       save = { pos: cam.position.clone(), tgt: ctl.target.clone(), fov: cam.fov, near: cam.near, lights: [], mats: [] };
-      V.scene.traverse(function (o) { if (o.isLight && o.parent !== B.fx && !isFxLight(o)) { save.lights.push([o, o.intensity]); o.intensity *= .25; } });
+      V.scene.traverse(function (o) { if (o.isLight && o.parent !== B.fx && !isFxLight(o)) { save.lights.push([o, o.intensity]); if (!EXPLORE) o.intensity *= .25; } });
       boxMats.forEach(function (m) { var st = !!m.isMeshStandardMaterial; save.mats.push([m, m.emissive ? m.emissive.clone() : null, m.envMap, m.envMapIntensity, st]); if (m.emissive && m.color) m.emissive.copy(m.color).multiplyScalar(.03); if (st) { m.envMap = B.X.env; m.envMapIntensity = 1.15; m.needsUpdate = true; } });
       S.on = true; S.zoom = 1; ctl.enabled = false; document.body.classList.add('walk'); unlockAudio();
       if (V.pl) { V.pl[0].constant = 9; V.pl[1].constant = 9; }
       if (G.mbR) G.mbR.visible = false; if (G.mbS) G.mbS.visible = false;
       (V.tall || []).forEach(function (w) { w[0].visible = true; });
       B.fx.visible = true;
-      cam.near = .0012; cam.fov = innerWidth < innerHeight ? 74 : 58; cam.clearViewOffset(); cam.updateProjectionMatrix();
+      cam.near = .0012; cam.fov = baseFov(); cam.clearViewOffset(); cam.updateProjectionMatrix();
       try { V.ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); V.ren.setSize(innerWidth, innerHeight, false); } catch (e) { }
       S.mode = S.hatch >= 1 ? 'cellar' : 'cellar';
       var s0 = toW(.03, -.016), hc = toW(L.TXC, (L.HZ0 + L.HZ1) / 2);
       S.x = s0.x; S.z = s0.z; S.y = L.CF + L.EYE; S.yaw = Math.atan2(hc.x - S.x, hc.z - S.z); S.pitch = -.42; S.q = null; S.inHall = false;
+      if (EXPLORE && G.__startPose) {   // the house's camera at the moment you tapped the trapdoor
+        try {
+          var sp = G.__startPose; G.__startPose = null; mbG.updateMatrixWorld(true);
+          var pa = mbG.worldToLocal(sp.pos.clone()), pb = mbG.worldToLocal(sp.pos.clone().add(sp.dir)), dx = pb.x - pa.x, dy = pb.y - pa.y, dz = pb.z - pa.z;
+          S.x = pa.x; S.z = pa.z; S.y = pa.y; S.yaw = Math.atan2(dx, dz); S.pitch = Math.asin(Math.max(-1, Math.min(1, dy / (Math.hypot(dx, dy, dz) || 1))));
+          startL = { x: S.x, y: S.y, z: S.z, yaw: S.yaw, pitch: S.pitch };
+        } catch (e) { }
+      }
       say('Down to the music box', S.hatch >= 1 ? 'Tap the open hatch in the cellar floor to take the stairs down. Drag to look around.' : 'Tap the new hatch in the cellar floor to open it. Drag to look around.');
       V.dirty && V.dirty();
     }
+    var startL = null;   // where you stood in the house's cellar when you tapped the trapdoor
+    function baseFov() { return (EXPLORE && G.__walkFov) || (innerWidth < innerHeight ? 74 : 58); }
     function isFxLight(o) { var p = o; while (p) { if (p === B.fx) return true; p = p.parent; } return false; }
     function leave() {
       if (!S.on) return;
@@ -1996,7 +2030,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       V.dirty && V.dirty();
     }
     go.onclick = enter;
-    document.getElementById('wkLeave').onclick = leave;
+    document.getElementById('wkLeave').onclick = leave; if (EXPLORE) document.getElementById('wkLeave').style.setProperty('display', 'none', 'important');
     document.getElementById('wkOut').onclick = getOut;
     var stepBtn = document.getElementById('wkStep'); stepBtn.onclick = stepOut;
     document.getElementById('wkDown').onclick = getDown;
@@ -2275,6 +2309,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     // ---------- the hands-free tour of the lower level ----------
     var TOUR = null;
+    function exploreDown() {
+      enter(); openHatch();
+      setTimeout(function () { if (S.on && S.mode === 'cellar' && !S.q) goDown(); }, 1250);
+    }
     function tourWalk(done) {
       var me = TOUR = { stop: false };
       function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -2298,7 +2336,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     G.WK = {
       get on() { return S.on; },
       tour: tourWalk,
-      down: function () { if (!S.on) tourWalk(); },   // from the house's own cellar: open the hatch and walk down to the music box
+      down: function () { if (S.on) return; if (EXPLORE) { exploreDown(); return; } tourWalk(); },
+      leave: function () { leave(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
       _phys: function () { return PHS; },   // for checking the mechanics
       _wind: function () { windByHand(); }, _goUp: function () { goUp(); }, _toLanding: function (cb) { toLanding(cb); }, _fromLanding: function (cb) { fromLanding(cb); },
@@ -2308,7 +2347,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       stopTour: function () { if (TOUR) TOUR.stop = true; if (S.auto && S.mode !== 'anim') stopAuto(); if (S.mode === 'anim' && S.y > B.LIDY) { S.q = null; S.mode = 'lid'; } if (S.mode === 'anim') { S.auto = false; } },
       step: function (dt) {
         dt = Math.min(.05, dt || .016); S.t += dt;
-        if (S.hatchV) { S.hatch = Math.min(1, S.hatch + dt / 1.1); if (S.hatch >= 1) S.hatchV = 0; }
+        if (S.hatchV) { S.hatch = Math.max(0, Math.min(1, S.hatch + (S.hatchV > 0 ? 1 : -1) * dt / 1.1)); if (S.hatch >= 1 || S.hatch <= 0) S.hatchV = 0; }
         B.lidPivot.rotation.z = ease(S.hatch) * 1.86;
         if (S.mode === 'ride' && !S.q) rideStep(dt);
         else if (S.mode === 'park') parkStep(dt);
@@ -2319,6 +2358,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         if (ad) { var stx = stopKind() === 'lid' ? 'Step out onto the music box' : 'Step out onto the platform'; if (stepBtn.textContent !== stx) stepBtn.textContent = stx; }
         // once you are past the watertight door, only the lower level is drawn
         cull(S.mode !== 'cellar' && S.door > 0 && toL(S.x, S.z).z < -.045);
+        if (EXPLORE) hallShow(S.mode !== 'cellar' && toL(S.x, S.z).z < L.ST_BOT + .006);
         if (S.mode === 'lower' && !S.inHall && hallOK(S.x, S.z, .002)) enterHall();
         if (S.wind) {
           var W = S.wind; W.t += dt; var e0 = Math.min(1, W.t / 1.4), e = e0 * e0 * (3 - 2 * e0);   // eases in and out
@@ -2330,7 +2370,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
         if (cam.view && cam.view.enabled) cam.clearViewOffset();
-        var fovT = Math.max(14, Math.min(90, (innerWidth < innerHeight ? 74 : 58) / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
+        var fovT = Math.max(14, Math.min(90, baseFov() / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
         v1.set(S.x, S.y, S.z); mbG.localToWorld(v1);
         var cp = Math.cos(S.pitch);
         v2.set(S.x + Math.sin(S.yaw) * cp * .05, S.y + Math.sin(S.pitch) * .05, S.z + Math.cos(S.yaw) * cp * .05); mbG.localToWorld(v2);
@@ -6801,13 +6841,33 @@ three/build/three.module.js:
   document.head.appendChild(st); document.body.appendChild(b);
   function D() { return window.dbg; }
   function inCellar() { try { return !window.viewReady && !document.body.classList.contains('up') && D() && D().lvl() === 1 && !D().climb(); } catch (e) { return false; } }
-  window.hatchDown = function (then) {
-    b.hidden = true;
-    try { D().draw(); } catch (e) { }
-    window.hold = true; document.body.classList.add('up');
-    try { view3d(); } catch (e) { console.error('hatch: 3D view', e); }
-    try { window.walkInit && walkInit(); } catch (e) { console.error('hatch: walk', e); }
-    window.viewReady = true;
+  // On the explore page the house and the level below are one place: going down keeps the house's own view,
+  // light and camera, and walking back up the stairs puts you back in the house's cellar where you started.
+  // Only what is needed is drawn: the house while you are in it, the music room once you are in the tunnel.
+  function V0(x) { return typeof x === 'function' ? x() : x; }
+  function snap() {
+    var d = D(), sc = V0(d.scene), ren = V0(d.ren), vis = new Map(), lights = new Map(), cc = null;
+    sc.traverse(function (o) { vis.set(o, o.visible); if (o.isLight) lights.set(o, o.intensity); });
+    sc.traverse(function (o) { if (!cc && o.material && !Array.isArray(o.material) && o.material.color) cc = o.material.color.clone(); });
+    if (cc) ren.getClearColor(cc);
+    var ge = window.__ge ? window.__ge() : null;
+    return { vis: vis, lights: lights, bg: sc.background, cc: cc, ca: ren.getClearAlpha(), pr: ren.getPixelRatio(),
+      ge: ge ? { dark: ge.dark && ge.dark.value, house: ge.house && ge.house.value } : null };
+  }
+  function setGe(g) { var ge = window.__ge ? window.__ge() : null; if (!ge || !g) return; if (ge.dark) ge.dark.value = g.dark; if (ge.house) ge.house.value = g.house; }
+  function restore(S, hideNew) {
+    var d = D(), sc = V0(d.scene), ren = V0(d.ren), late = [];
+    sc.traverse(function (o) { if (S.vis.has(o)) o.visible = S.vis.get(o); else if (hideNew && o.parent && S.vis.has(o.parent)) late.push(o); });
+    late.forEach(function (o) { o.visible = false; });   // what the cut-open view and the level below added: not drawn in the house
+    S.lights.forEach(function (v, o) { o.intensity = v; });
+    sc.background = S.bg; if (S.cc) ren.setClearColor(S.cc, S.ca); setGe(S.ge);
+  }
+  var UP = null, DOWN = null;
+  function poseNow() {
+    var cam = V0(D().cam), dir = new (cam.position.constructor)(0, 0, -1).applyQuaternion(cam.quaternion);
+    window.__startPose = { pos: cam.position.clone(), dir: dir }; window.__walkFov = cam.fov;
+  }
+  function startWalk(then) {
     var tries = 0;
     (function go() {
       if (window.WK && WK.tour) { if (then) WK.tour(then); else WK.down(); return; }
@@ -6815,6 +6875,43 @@ three/build/three.module.js:
       try { window.walkInit && walkInit(); } catch (e) { }
       setTimeout(go, 150);
     })();
+  }
+  window.hatchDown = function (then) {
+    b.hidden = true;
+    try { D().draw(); } catch (e) { }
+    if (window.EXPLORE) {
+      try { UP = snap(); poseNow(); } catch (e) { console.error('hatch: snapshot', e); }
+      window.hold = true; window.v3off = false; document.body.classList.add('up');
+      if (!DOWN) {
+        try { view3d(); } catch (e) { console.error('hatch: 3D view', e); }
+        try { window.walkInit && walkInit(); } catch (e) { console.error('hatch: walk', e); }
+        try {   // remember only what the cut-open view changed, so the next trip down changes just that again
+          DOWN = snap(); DOWN.diff = [];
+          DOWN.vis.forEach(function (v, o) { if (!UP || !UP.vis.has(o) || UP.vis.get(o) !== v) DOWN.diff.push([o, v]); });
+        } catch (e) { }
+      } else {
+        try { DOWN.diff.forEach(function (q) { q[0].visible = q[1]; }); var rr = V0(D().ren); if (DOWN.cc) rr.setClearColor(DOWN.cc, DOWN.ca); } catch (e) { console.error('hatch: back down', e); }
+      }
+      if (UP) { setGe(UP.ge); try { V0(D().scene).background = UP.bg; } catch (e) { } }   // the same light and colour as the house you were just in
+      window.viewReady = true;
+      startWalk(then);
+      return;
+    }
+    window.hold = true; document.body.classList.add('up');
+    try { view3d(); } catch (e) { console.error('hatch: 3D view', e); }
+    try { window.walkInit && walkInit(); } catch (e) { console.error('hatch: walk', e); }
+    window.viewReady = true;
+    startWalk(then);
+  };
+  // back up the stairs: the walk ends standing where you tapped the trapdoor, and the house takes over from there
+  window.hatchUp = function () {
+    try { if (window.WK && WK.leave) WK.leave(); } catch (e) { console.error('hatch: leave walk', e); }
+    window.v3off = true;
+    try { if (UP) { restore(UP, true); V0(D().ren).setPixelRatio(UP.pr); } } catch (e) { console.error('hatch: back up', e); }
+    document.body.classList.remove('up', 'walk');
+    window.viewReady = false; window.hold = false;
+    try { dispatchEvent(new Event('resize')); } catch (e) { }
+    try { D().draw(); } catch (e) { }
   };
   b.addEventListener('click', function () { window.hatchDown(); });
   // The trapdoor itself, drawn on the house's cellar floor where the stairs go down, so you can see it
