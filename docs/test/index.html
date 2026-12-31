@@ -1749,6 +1749,16 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           return { rb: sg.beats, bpm: sg.bpm, tb: ph.tb[n], pins: pins };
         }) };
     }
+    // The model works out the drum's angle from where the cylinder is in its current turn, so each time the wind is set
+    // it put the drum back by a seventh of a turn for every turn the cylinder had made, and the stop star on it jumped
+    // round for a frame. So after the wind is set, the cylinder (and with it the drum) goes back to where it really is.
+    var CYL = null;
+    function setW(w) {
+      try {
+        mbM.setWind(w); if (CYL) mbM.setCyl(CYL.th, CYL.tune, CYL.cam);
+        var ps = (mbM.userData || {}).parts || {}; if (ps.stopStar) ps.stopStar.rotation.y = w * 6 * Math.PI * 2 / 7;   // the same turn of the star as while it plays
+      } catch (e) { }
+    }
     function music(dt) {
       if (BL) BL.held = null; if (MB) MB.spin = null;
       if (!MB.ok) mbPrep();
@@ -1769,17 +1779,17 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var st = PHS.at(tv);
       if (st.tune !== MB.song) {   // the cam has moved the cylinder to the next tune's pins
         if (BLPOOL) BLPOOL.forEach(function (sl2) { sl2.tooth = -1; sl2.set.forEach(function (g2) { g2.o.visible = false; }); }); BL = null;
-        mbM.setCyl(st.th, st.tune, st.cam); MB = { ok: false }; mbPrep();
+        mbM.setCyl(st.th, st.tune, st.cam); CYL = { th: st.th, tune: st.tune, cam: st.cam }; MB = { ok: false }; mbPrep();
         if (S.mode !== 'comb') say(null, 'In the gap at the end of the turn, the finger on the arbor turned the star wheel and the snail cam pushed the cylinder over to ' + (MB.names2[MB.song] || 'the next tune') + '.');
       }
-      mbM.setCyl(st.th, st.tune, st.cam);
+      mbM.setCyl(st.th, st.tune, st.cam); CYL = { th: st.th, tune: st.tune, cam: st.cam };
       S.beat = st.th / (Math.PI * 2) * MB.BA;   // runs on from turn to turn, for the comb's blur
       SPRING.wind = PHS.w; SPRING.song = st.play; SPRING.beat = st.a / (Math.PI * 2) * PHS.tunes[st.play].rb;
-      MB.wq = (MB.wq || 0) + dt; if (MB.wq > .25) { MB.wq = 0; try { mbM.setWind(st.w); } catch (e) { } }   // the spring and stop star follow a few times a second
+      MB.wq = (MB.wq || 0) + dt; if (MB.wq > .25) { MB.wq = 0; setW(st.w); }   // the spring and stop star follow a few times a second
       try { if (blurOK()) blurTeeth(dt); else blurHide(); } catch (e) { }
       if (MB.P.stopStar) { var w = 0; try { w = mbM.getState().wind || 0; } catch (e) { } MB.P.stopStar.rotation.y = w * 6 * MB.rev / 7; }
       if (PHS.stalled()) {   // the spring can no longer lift the next tooth: the cylinder stops right on that pin
-        try { mbM.setWind(PHS.w); mbM.setRunning(false); } catch (e) { } SPRING.paused = true; SPRING.stalled = true; SPRING.beat = PHS.beat(); SPRING.song = PHS.tune;
+        setW(PHS.w); try { mbM.setRunning(false); } catch (e) { } SPRING.paused = true; SPRING.stalled = true; SPRING.beat = PHS.beat(); SPRING.song = PHS.tune;
         say('The spring has run down', 'It slowed on the heavier pins, and stopped where the spring could no longer lift the next tooth. Wind it to carry on from here.');
       }
     }
@@ -1787,7 +1797,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.inHall) return; S.inHall = true; document.body.classList.add('inhall');
       say('The music box hall', 'Tap the floor to walk round, tap the music box to climb onto it, or tap the brass wheel at the edge of the dais to wind it.');
       if (!EXPLORE && SPRING.wind < .02) SPRING.wind = 1;   // the basement and tour pages arrive with the box wound
-      PHS = null; try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0 && !SPRING.paused); MB = { ok: false }; unlockAudio(); } catch (e) { }
+      PHS = null; CYL = null; try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0 && !SPRING.paused); MB = { ok: false }; unlockAudio(); } catch (e) { }
       if (SPRING.wind <= 0) say('The music box hall', 'It is quiet until you wind it. Turn the brass wheel at the edge of the dais, or the gold key outside.');
     }
     function leaveHall() {
@@ -1850,6 +1860,21 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       S.yaw = Math.atan2(c.x - eye.x, c.z - eye.z); S.pitch = Math.atan2(c.y - eye.y, Math.hypot(c.x - eye.x, c.z - eye.z));
       V.dirty && V.dirty();
       say('Inside the spring drum', 'The drum cover, its gear and the bridge are lifted away so you can see the clock spring. Wind the box and watch it tighten round the arbor. Show all puts them back.');
+    }
+    // ---------- the hidden shortcut (#spring on the page's address): out on the grand landing, the drum's cap lifted away ----------
+    function springShortcut() {
+      var st = B.stair; if (!st) return;
+      stopAuto(); S.q = null; S.wind = null;
+      S.hatch = 1; S.hatchV = 0; S.door = 1; B.doorPivot.rotation.y = -Math.PI / 2;   // the way back stays open: the hatch and the watertight door
+      var sv = st.s.view, p = st.at(sv); S.x = p.x; S.z = p.z; S.y = st.yAt(sv) + L.EYE;
+      freeStart(true);
+      var P = (mbM.userData || {}).parts || {}, drum = P.springBarrel; if (!drum) return;
+      drum.children.forEach(function (o) { if (o !== P.mainspring && o.visible) { o.visible = false; if (CUT.hidden.indexOf(o) < 0) CUT.hidden.push(o); } });
+      var br = mbM.getObjectByName('barrelBridge'); if (br && br.visible) { br.visible = false; if (CUT.hidden.indexOf(br) < 0) CUT.hidden.push(br); }
+      var c = new T.Vector3(); (P.mainspring || drum).getWorldPosition(c); mbG.worldToLocal(c);
+      S.yaw = Math.atan2(c.x - S.x, c.z - S.z); S.pitch = Math.atan2(c.y - S.y, Math.hypot(c.x - S.x, c.z - S.z));
+      V.dirty && V.dirty();
+      say('The spring drum, cap off', 'The drum cover, its gear and the bridge are lifted away so you can see the clock spring. Walk down to it, and wind the box to watch it tighten round the arbor.');
     }
     // ---------- a close look at the governor: the fan on top of the worm that keeps the box from racing ----------
     function lookAtGovernor() {
@@ -2489,6 +2514,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       get on() { return S.on; },
       tour: tourWalk,
       down: function () { if (S.on) return; if (EXPLORE) { exploreDown(); return; } tourWalk(); },
+      spring: function () { if (!S.on) { if (EXPLORE) exploreDown(); else enter(); } springShortcut(); },
       leave: function () { leave(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
       _phys: function () { return PHS; },   // for checking the mechanics
@@ -2520,7 +2546,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           var W = S.wind; W.t += dt; var e0 = Math.min(1, W.t / 1.4), e = e0 * e0 * (3 - 2 * e0);   // eases in and out
           B.wheelSpin.rotation.z = -(W.ang0 || 0) - e * Math.PI * 2;
           if (W.t > W.clicks * .2) { W.clicks++; snd('knob', .5); }
-          SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); try { mbM.setWind(SPRING.wind); } catch (x) { }
+          SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); setW(SPRING.wind);
           if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = false; try { mbM.setRunning(SPRING.wind > 0); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Wound to ' + (Math.round(SPRING.wind * 12) / 2) + ' of 6 turns.' + (SPRING.wind >= 1 ? ' That is a full wind.' : ' Tap the wheel again to wind more.')); }
         }
         if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
@@ -7150,6 +7176,19 @@ three/build/three.module.js:
     if (!ok) return; e.stopPropagation(); e.preventDefault(); window.hatchDown();
   }, true);
   addEventListener('click', function (e) { if (lid && lid.visible && hitLid(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // The hidden shortcut: the page's address ending in #spring opens the gift, takes the house to its cellar without
+  // showing it, goes down the hatch and puts you on the music room's landing with the spring drum's cap off.
+  var springGo = /(^|[#&?])spring\b/i.test((location.hash || '') + ' ' + (location.search || ''));
+  if (springGo) (function wait(n) {
+    var d = D(); if (!(d && window.ready3 && window.view3d && window.walkInit && d.run) || (window.PRELOAD && !prepped)) { if (n < 600) setTimeout(function () { wait(n + 1); }, 200); return; }
+    try {
+      var op = document.getElementById('open'); if (op && !op.hidden) { op.click(); d.run(16); }
+      if (!(d.inside() > 0)) { d.knock(); d.run(6); d.enter(); d.run(12); }
+      if (d.lvl() !== 1) { d.bedNow(1, 1); d.run(1); d.goDown(); d.run(16); }
+    } catch (e) { console.error('spring shortcut: house', e); }
+    window.hatchDown();
+    (function go(k) { if (window.WK && WK.spring) { try { WK.spring(); } catch (e) { console.error('spring shortcut', e); } return; } if (k < 60) setTimeout(function () { go(k + 1); }, 150); })(0);
+  })(0);
   setInterval(function () {
     var on = inCellar(), d = D();
     if (window.PRELOAD && !prepped && d && window.ready3 && window.view3d && window.walkInit) setTimeout(window.hatchPrep, 0);
