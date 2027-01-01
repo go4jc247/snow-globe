@@ -1781,7 +1781,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (lv.children[1]) lv.children[1].position.x += Lm - 9.4;
       LEV.stopA = Math.atan2(-dz / D, dx / D); LEV.runA = LEV.stopA + .45;   // swung away it clears the vanes and the fan's bridge
       LEV.catchA = Math.atan2(dz / D, -dx / D);   // the fan's angle with a vane lying against the finger
-      LEV.gov = gov; LEV.lv = lv; LEV.ok = true;
+      LEV.gov = gov; LEV.lv = lv; LEV.ok = true; LEV.L = Lm; LEV.px = lv.position.x; LEV.pz = lv.position.z; LEV.ax = gov.position.x; LEV.az = gov.position.z; LEV.contact = LEV.engaged;
       var setRun = mbM.setRunning; mbM.setRunning = function (r) { setRun(r); lv.rotation.y = LEV.stopA + (LEV.runA - LEV.stopA) * (1 - LEV.a); };
       // the fan's extra turn to meet the finger stays with it from then on
       ['setSong', 'setBeat', 'setWind', 'setCyl'].forEach(function (k) { var f = mbM[k]; if (!f) return; mbM[k] = function () { var r = f.apply(this, arguments); gov.rotation.y += LEV.off; return r; }; });
@@ -1799,18 +1799,37 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function leverSet(engaged) {
       leverPrep(); if (!LEV.ok) return;
-      if (engaged === LEV.engaged) return; LEV.engaged = engaged;
-      if (engaged) {   // the fan runs on until a vane meets the finger
-        var b = LEV.gov.rotation.y, c = LEV.catchA + Math.floor((b - LEV.catchA) / Math.PI) * Math.PI;
-        LEV.catchAnim = { t: 0, d: .35, from: LEV.off, to: LEV.off + (c - b) };
-      } else LEV.catchAnim = null;
+      LEV.engaged = engaged;
+    }
+    // where the lever's finger is, seen from the fan's axis: its distance and the fan angle that puts a vane against it
+    function leverTip() {
+      var r = LEV.lv.rotation.y, c = LEV.L - .7, tx = LEV.px + c * Math.cos(r), tz = LEV.pz - c * Math.sin(r), vx = tx - LEV.ax, vz = tz - LEV.az;
+      return { d: Math.hypot(vx, vz), a: Math.atan2(-vz, vx) };
+    }
+    var VANE_R = 5.85 + .6;   // the vanes reach 5.85 mm from the axis; the finger is 1.3 mm wide
+    function pinFan(first) {   // a vane lies against the finger: the spring keeps it pressed there
+      var t = leverTip(), b = LEV.gov.rotation.y, c;
+      if (first) c = t.a + Math.floor((b - t.a) / Math.PI) * Math.PI;   // the fan turns the way its angle falls: the first vane to come round meets the finger
+      else c = t.a + Math.round((b - t.a) / Math.PI) * Math.PI;         // after that it stays with the finger, pushed back or following it
+      LEV.off += c - b; LEV.gov.rotation.y = c;
     }
     function leverStep(dt) {
       if (!LEV.ok) return;
       var tg = LEV.engaged ? 1 : 0; if (LEV.a !== tg) { LEV.a += Math.sign(tg - LEV.a) * Math.min(Math.abs(tg - LEV.a), dt / .35); }
       var e = LEV.a * LEV.a * (3 - 2 * LEV.a);
       LEV.lv.rotation.y = LEV.stopA + (LEV.runA - LEV.stopA) * (1 - e);
-      var A = LEV.catchAnim; if (A) { A.t += dt; var k = Math.min(1, A.t / A.d), o = A.from + (A.to - A.from) * k; LEV.gov.rotation.y += o - LEV.off; LEV.off = o; if (k >= 1) LEV.catchAnim = null; }
+      var inPath = leverTip().d < VANE_R;
+      if (LEV.engaged && inPath && !LEV.contact) {
+        // The fan turns many times a second, so a vane reaches the finger within the same frame the finger enters its path:
+        // the box stops there, not a little before or after.
+        LEV.contact = true; pinFan(true);
+        SPRING.paused = true; try { mbM.setRunning(false); } catch (x) { } MB.t0 = null;
+        say('Stopped', 'The stop lever swung into the fan and a vane came up against it, so the box stopped right there. Tap the lever again to let it play.');
+      } else if (LEV.contact && inPath) pinFan(false);
+      else if (LEV.contact && !inPath) {   // the finger has left the vanes' path: the fan is free
+        LEV.contact = false;
+        if (!LEV.engaged && SPRING.wind > 0 && !S.wind) { SPRING.paused = false; SPRING.stalled = false; MB.lastB = null; try { mbM.setRunning(true); } catch (x) { } unlockAudio(); }
+      }
     }
     function leverPick(cx, cy) {
       leverPrep(); if (!LEV.ok) return null;
@@ -1830,14 +1849,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.wind) { say(null, 'Wait for the winding to finish.'); return; }
       if (LEV.engaged) {
         leverSet(false);
-        if (SPRING.wind <= 0) { say('The stop lever', 'Swung away from the fan, but the spring is run down. Tap the winding wheel to wind it.'); return; }
-        SPRING.paused = false; SPRING.stalled = false; MB.lastB = null; try { mbM.setRunning(true); } catch (e) { } unlockAudio();
-        say('Playing', 'The stop lever swung away from the fan, so the governor is free and the box plays. Tap the lever again to stop it.');
-      } else {
-        leverSet(true);
-        SPRING.paused = true; try { mbM.setRunning(false); } catch (e) { } MB.t0 = null;
-        say('Stopped', 'The stop lever swung into the fan and caught a vane, so the box stopped right where it was. Tap the lever again to let it play.');
-      }
+        if (SPRING.wind <= 0) say('The stop lever', 'Swung away from the fan, but the spring is run down. Tap the winding wheel to wind it.');
+        else say('Playing', 'The stop lever swung away from the fan, so the governor is free and the box plays. Tap the lever again to stop it.');
+      } else leverSet(true);
     }
     function music(dt) {
       if (BL) BL.held = null; if (MB) MB.spin = null;
@@ -1882,9 +1896,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.inHall) return; S.inHall = true; document.body.classList.add('inhall');
       say('The music box hall', 'Tap the floor to walk round, tap the music box to climb onto it, or tap the brass wheel at the edge of the dais to wind it.');
       if (!EXPLORE && SPRING.wind < .02) SPRING.wind = 1;   // the basement and tour pages arrive with the box wound
-      try { leverPrep(); LEV.engaged = !!SPRING.paused || SPRING.wind <= 0; LEV.a = LEV.engaged ? 1 : 0; LEV.catchAnim = null; } catch (e) { }
+      try { leverPrep(); LEV.engaged = !!SPRING.paused || SPRING.wind <= 0; LEV.contact = LEV.engaged; LEV.a = LEV.engaged ? 1 : 0; } catch (e) { }
       PHS = null; CYL = null; try { mbM.setSong(SPRING.song || 0); mbM.setWind(SPRING.wind); S.beat = SPRING.beat || 0; mbM.setBeat(S.beat); mbM.setRunning(SPRING.wind > 0 && !SPRING.paused); MB = { ok: false }; unlockAudio(); } catch (e) { }
-      try { if (LEV.ok && LEV.engaged) { var gb = LEV.gov.rotation.y, gc = LEV.catchA + Math.floor((gb - LEV.catchA) / Math.PI) * Math.PI; LEV.off += gc - gb; LEV.gov.rotation.y = gc; } } catch (e) { }   // stopped: a vane rests against the lever's finger
+      try { if (LEV.ok && LEV.engaged) { LEV.lv.rotation.y = LEV.stopA; pinFan(true); } } catch (e) { }   // stopped: a vane rests against the lever's finger
       if (SPRING.wind <= 0) say('The music box hall', 'It is quiet until you wind it. Turn the brass wheel at the edge of the dais, or the gold key outside.');
     }
     function leaveHall() {
