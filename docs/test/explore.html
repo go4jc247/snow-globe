@@ -208,7 +208,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     DOORTOP: -.106,
     EYE: .042,
     // the hall, in feet: x across, z out from the apex, y up from the hall floor
-    HALL: { z0: 16.2, land: 11, landX: 7, landZ1: 19.7, daisZ: 26.5, daisH: 1.0, daisMaxB: 7.0, doorX0: -4.7, doorX1: -2.0, arm: [[7.0, 18.3], [22.0, 17.8], [21.5, 26.0]] },
+    HALL: { z0: 16.2, land: 11, landX: 7, landZ1: 20.3, daisZ: 26.5, daisH: 1.0, daisMaxB: 7.0, doorX0: -4.7, doorX1: -2.0, arm: [[7.0, 19.5], [22.0, 19.0], [21.5, 26.0]] },
     TOWER: { x0: -5.6, x1: 9.6, z0: 9.0, z1: 16.2, f: { tread: .917, L0: [-5.3, -1.45, 9.6, 12.3], F1: [9.3, 12.3], L1: [6.8, 9.3, 9.3, 15.9], F2: [12.9, 15.9], L2: [-5.3, -1.45, 12.9, 15.9] } }
   };
   // Move the hatch, stairs and corridor together: turn (radians) swings the whole module round
@@ -795,7 +795,18 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var dA = Q(DXa, HZW), dB = Q(DXb, HZW);
     boxP('gilt', .0014, DYb - DYa + .002, .003, dA.x - .0007, (DYa + DYb) / 2, dA.z - .0012); boxP('gilt', .0014, DYb - DYa + .002, .003, dB.x + .0007, (DYa + DYb) / 2, dB.z - .0012);
     boxP('gilt', dB.x - dA.x + .004, .0016, .003, (dA.x + dB.x) / 2, DYb + .0008, dA.z - .0012);
-    [[DXa, 1], [DXb, -1]].forEach(function (d) { var p = Q(d[0], HZW - .7); boxP('oak', .0012, DYb - DYa - .0004, (DXb - DXa) / 2 * FT, Q(d[0] + d[1] * .1, 0).x, (DYa + DYb) / 2, p.z, 0); });
+    var hallDoors = [];
+    [[DXa, 1], [DXb, -1]].forEach(function (d) {
+      var hp = Q(d[0], HZW), wL = (DXb - DXa) / 2 * FT - .0003, hL = DYb - DYa - .0004;
+      var pv = new T.Group(); pv.position.set(hp.x, 0, hp.z); HG.add(pv); pv.userData.side = d[1];
+      var leaf = add(new T.BoxGeometry(wL, hL, .0012), oakDark, hallL, hallAmb, 1, pv); leaf.position.set(d[1] * wL / 2, (DYa + DYb) / 2, 0);
+      [.25, .75].forEach(function (f) { var pn = add(new T.BoxGeometry(wL * .66, hL * .34, .0003), gildB, hallL, hallAmb, 1, pv); pn.position.set(d[1] * wL / 2, DYa + hL * f, -.0008); pn.scale.set(1, 1, 1);
+        var pi = add(new T.BoxGeometry(wL * .58, hL * .30, .0004), oakM, hallL, hallAmb, 1, pv); pi.position.set(d[1] * wL / 2, DYa + hL * f, -.0009); });
+      var kb = add(new T.SphereGeometry(.0007, 10, 8), gildB, hallL, hallAmb, 1, pv); kb.position.set(d[1] * (wL - .0012), DYa + hL * .45, -.0011);
+      var kb2 = add(new T.SphereGeometry(.0007, 10, 8), gildB, hallL, hallAmb, 1, pv); kb2.position.set(d[1] * (wL - .0012), DYa + hL * .45, .0011);
+      pv.traverse(function (o) { o.userData.noBlock = true; });
+      hallDoors.push(pv);
+    });
     var crest = add(new T.PlaneGeometry(.0175, .0102), basic({ map: X.crest, transparent: true, side: T.FrontSide }), hallL, hallAmb, 1.25);
     crest.position.set((dA.x + dB.x) / 2, DYb + .0062, dA.z - .0016); crest.rotation.y = Math.PI;
     var exitProxy = new T.Mesh(new T.BoxGeometry(dB.x - dA.x, DYb - DYa, .01), new T.MeshBasicMaterial({ visible: false })); exitProxy.position.set((dA.x + dB.x) / 2, (DYa + DYb) / 2, dA.z); HG.add(exitProxy);
@@ -958,6 +969,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var ex = (L.TXC - L.AP.x) / FT, F1z = (F0.F1[0] + F0.F1[1]) / 2, F2z = (F0.F2[0] + F0.F2[1]) / 2, L1x = (F0.L1[0] + F0.L1[1]) / 2, L2x = (DXa + DXb) / 2;
       pt(ex, 0, TWR.z0 - .3); pt(ex, 0, F1z); mark('t0');
       pt(F0.L0[1], 0, F1z); pt(F0.L1[0], 5.5, F1z); pt(L1x, 5.5, F1z); pt(L1x, 5.5, F2z); pt(F0.L1[0], 5.5, F2z); pt(F0.L2[1], 11, F2z); pt(L2x, 11, F2z); mark('t1');
+      pt(L2x, 11, HZW - 1.4); mark('door');
       pt(L2x, 11, HZW); mark('exit'); pt(L2x, 11, HZW + 1.2); pt(0, 11, LND.landZ1 - .6); mark('view');
       var A = arms[-1], st0 = armAt(A, 0); pt(st0.x + 1.2, 11, st0.z); mark('armTop');
       for (var d = 0; d <= A.L + 1e-6; d += A.L / 30) { var m = armAt(A, d); pt(m.x, LY - LY * d / A.L, m.z); }
@@ -971,7 +983,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var S = {}; Object.keys(marks).forEach(function (k) { S[k] = cum[marks[k]]; });
       var D = Q(0, Math.max(frontZ - 4.0, HZW + 1.1)), Dend = Q(DA + 2.0, cz0), entry = Q(DA - .5, cz0), lfoot = Q(LFoot + .3, LZ), ltop = Q(LTop - .3, LZ), onTop = Q(Math.max(0, LTop - 2.5), LZ);
       var pp = ftOf(DRV.ped), pedOut = Q(pp.x, cz0 - DB - 1.1);   // in front of the dais, just below the wheel
-      return { g: stairG, at: at, yAt: yAt, Lt: Lt, s: S, Dend: Dend, proxies: armProxies, towerProxy: towerProxy, exitProxy: exitProxy, band: band, AW: AW * FT,
+      return { g: stairG, at: at, yAt: yAt, Lt: Lt, s: S, Dend: Dend, proxies: armProxies, towerProxy: towerProxy, exitProxy: exitProxy, doors: hallDoors, band: band, AW: AW * FT,
         M: D, footSpot: D, D: D, entry: entry, ladder: { foot: lfoot, top: ltop }, onTop: onTop, pedOut: pedOut, topY: LIDY, deckY: DECK,
         dais: { x: BCx, z: BCz, a: DAU, b: DBU, n: NE, sup: sup }, foot: at(S.foot),
         nav: { arms: arms, AW: AW, LY: LY, z0: HZW, landX: LND.landX, landZ1: LND.landZ1, DA: DA, DB: DB, DH: DH, cz0: cz0, GAP: GAP, NE: NE, ped: DRV.ped,
@@ -1366,7 +1378,14 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       }
       function tower() {
         S.mode = 'anim';
-        play(pathKeys(0, st.s.exit, .12), function () {
+        play(pathKeys(0, st.s.door, .12), function () {
+          if (!S.auto) return;
+          HD.force = true; snd('creak', .6); say('The doors to the hall', 'The doors swing open onto the grand landing.');
+          play([{ yaw: Math.PI, pitch: .02, d: .7 }, { d: 1.1 }], function () { if (!S.auto) return; out(); });
+        });
+      }
+      function out() {
+        play(pathKeys(st.s.door, st.s.exit, .12), function () {
           enterHall(); S.aimOn = true; S.aimYaw = S.yaw; S.aimPitch = S.pitch;
           play(pathKeys(st.s.exit, st.s.view, -.2, .02), function () {
             S.mode = 'landing'; say('The grand landing', 'The music box below you, under the dome. Tap the screen to stay up here, or wait to be taken down to it.');
@@ -1824,6 +1843,21 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       else c = t.a + Math.round((b - t.a) / Math.PI) * Math.PI;         // after that it stays with the finger, pushed back or following it
       LEV.off += c - b; LEV.gov.rotation.y = c;
       var fly = LEV.gov.getObjectByName('fly'); if (fly && fly.rotation.y !== 0) fly.rotation.y = 0;
+    }
+    // the pair of doors between the stair tower and the landing
+    var HD = { a: 0, force: false };
+    function doorsStep(dt) {
+      var st = B.stair; if (!st || !st.doors || !st.doors.length) return;
+      var f = { x: (S.x - L.AP.x) / .008, z: (L.AP.z - S.z) / .008 }, h = (S.y - L.FL) / .008, H = L.HALL;
+      var near = h > H.land - 1 && Math.abs(f.x - (H.doorX0 + H.doorX1) / 2) < 4.5 && Math.abs(f.z - H.z0) < 4.2;
+      if (HD.force && !near && Math.abs(f.z - H.z0) > 5) HD.force = false;
+      var tg = near || HD.force ? 1 : 0;
+      if (HD.a !== tg) {
+        var was = HD.a; HD.a += Math.sign(tg - HD.a) * Math.min(Math.abs(tg - HD.a), dt / 1.0);
+        if (was === 0 && tg === 1 && !HD.force) snd('creak', .45);
+        var e = HD.a * HD.a * (3 - 2 * HD.a);
+        st.doors.forEach(function (pv) { pv.rotation.y = pv.userData.side * e * 1.75; });   // swing out into the hall
+      }
     }
     function leverStep(dt) {
       if (!LEV.ok) return;
@@ -2531,7 +2565,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     function boxMeshes() { var a = []; mbM.traverse(function (o) { if (o.isMesh) a.push(o); }); return a; }
     var blockers = [];
     function findBlockers() { blockers.length = 0;
-    HG.traverse(function (o) { if (o.isMesh && o !== B.hallFloor && o !== B.tunFloor && o.material && o.material.visible !== false && !(o.material.transparent && o.material.opacity < .6) && !(o.parent === B.scaf)) blockers.push(o); });   // see-through glows, like the light from the dome, don't stop a tap
+    HG.traverse(function (o) { if (o.isMesh && !o.userData.noBlock && o !== B.hallFloor && o !== B.tunFloor && o.material && o.material.visible !== false && !(o.material.transparent && o.material.opacity < .6) && !(o.parent === B.scaf)) blockers.push(o); });   // see-through glows, like the light from the dome, don't stop a tap
     }
     findBlockers();
     // the overview's Cut and Slice also cut through the music box, so its works show from outside too
@@ -2726,6 +2760,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; var wasOn = !SPRING.paused; SPRING.paused = LEV.engaged; SPRING.stalled = false; try { mbM.setRunning(!LEV.engaged); } catch (x) { } if (!wasOn) MB.lastB = null; say('Winding by hand', 'Fully wound: 6 of 6 turns.' + (LEV.engaged ? ' Tap the stop lever by the fan to let it play.' : ' It keeps playing.')); }
         }
         try { leverStep(dt); } catch (x) { }
+        try { doorsStep(dt); } catch (x) { }
         if (S.mode !== 'free' && stickEl.style.display !== 'none') stickUI(null);
         if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
