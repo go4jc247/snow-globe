@@ -203,7 +203,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     HA: 49.4 * Math.PI / 180,            // hall half angle
     HX0: -.011, HX1: .009, HZ0: .010, HZ1: .068,   // new hatch opening in the cellar floor
     TX0: -.012, TX1: .010, TXC: -.001,   // corridor walls and centre line
-    ST_TOP: .068, ST_BOT: -.012,         // stairs run (z)
+    ST_TOP: .068, ST_BOT: -.012,         // (old) stairs run; ST_BOT still marks where the corridor begins
+    TE: .034, DZ: .066, LZ1: .094, VZ0: -.034,   // the way down now: stairs fall away from the music room (+z) to a landing (to LZ1),
+                                         // where a watertight door (at DZ) opens into a tunnel beside the stairs (out to TE) that
+                                         // runs back past the stairs' head to a small lobby (from VZ0) and on down the corridor
     TCEIL: -.1025, TEND: -.109,          // corridor ceiling, corridor end
     DOORTOP: -.106,
     EYE: .042,
@@ -230,8 +233,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
   };
 
   function dirP(r, a) { return { x: L.AP.x + r * Math.sin(a), z: L.AP.z - r * Math.cos(a) }; }
-  function stairY(z) {
-    var t = Math.min(1, Math.max(0, (L.ST_TOP - z) / (L.ST_TOP - L.ST_BOT)));
+  function stairY(z) {   // the floor stones sink into steps that go down away from the music room: top at HZ0, foot at HZ1
+    var t = Math.min(1, Math.max(0, (z - L.HZ0) / (L.HZ1 - L.HZ0)));
     return L.CF - t * (L.CF - L.FL);
   }
 
@@ -564,7 +567,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     // ---- light sets used for baking ----
     var warm = [1, .8, .55], lamp = [1, .74, .45], bulb = [1, .88, .66];
     var tunL = [];
-    [.03, .004, -.024, -.052, -.08, -.103].forEach(function (z) { tunL.push({ p: [L.TXC, L.TCEIL - .006, z], c: bulb, k: .00016, s: .0004 }); });
+    [[L.TXC, .04], [.022, .082], [.022, .03], [.016, -.016], [L.TXC, -.052], [L.TXC, -.08], [L.TXC, -.103]].forEach(function (q) { tunL.push({ p: [q[0], L.TCEIL - .006, q[1]], c: bulb, k: .00016, s: .0004 }); });
     tunL.push({ p: [L.TXC, L.CF + .03, .04], c: [1, .9, .75], k: .0005, s: .0012 }); // cellar light through the hatch
     tunL.local = true;
     var tunAmb = function (y) { return [.36, .33, .28]; };
@@ -602,44 +605,43 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     [[L.HZ0 - .0006], [L.HZ1 + .0006]].forEach(function (b) {
       var m = add(new T.BoxGeometry(fw, L.CF - L.SLAB + .0008, .0012), dark, tunL, tunAmb); m.position.set((L.HX0 + L.HX1) / 2, (L.CF + L.SLAB) / 2 - .0002, b[0]);
     });
-    // brass rim on the floor
-    [[L.HX0 - .0011, fz, .0012, fl + .0034], [L.HX1 + .0011, fz, .0012, fl + .0034]].forEach(function (b) {
-      var m = add(new T.BoxGeometry(b[2], .0004, b[3]), brassB, [], cellarAmb); m.position.set(b[0], L.CF + .0002, b[1]);
-    });
-    [L.HZ0 - .0011, L.HZ1 + .0011].forEach(function (z) {
-      var m = add(new T.BoxGeometry(fw + .0034, .0004, .0012), brassB, [], cellarAmb); m.position.set((L.HX0 + L.HX1) / 2, L.CF + .0002, z);
-    });
-    var lidPivot = new T.Group(); lidPivot.position.set(L.HX0, L.CF + .0006, fz); PAR.add(lidPivot);
-    var lid = add(new T.BoxGeometry(fw - .0004, .0012, fl - .0004), oakB, [], cellarAmb, 1, lidPivot); lid.position.x = fw / 2;
-    var ringH = new T.Mesh(new T.TorusGeometry(.0022, .00035, 6, 20), brassB); ringH.rotation.x = Math.PI / 2; ringH.position.set(fw - .004, .0007, 0); lidPivot.add(ringH);
-    bakes.push([ringH, [], cellarAmb]);
+    // The way down is ten of the floor's own stones. Closed, they lie flush with the floor; opened, they sink one after
+    // another, each to its own depth, and become the steps. Their tops take the cellar floor's texture once the house is there.
+    var lidPivot = null, stones = [], stoneMats = null;
+    var SN = 10, srun = fl / SN, srise = (L.CF - L.FL) / SN, SBH = L.CF - L.FL + .006;
+    var stoneTex = X.stone || null;
+    var sSide = basic({ color: 0x9a6a44 }), sBot = basic({ color: 0x5a3a22 }), sTop = basic({ color: 0xc58a58 });
+    for (var si = 0; si < SN; si++) {
+      var sg = new T.BoxGeometry(fw - .0003, SBH, srun - .0004);
+      var sm = add(sg, [sSide, sSide, sTop, sBot, sSide, sSide], [], cellarAmb);
+      sm.position.set((L.HX0 + L.HX1) / 2, L.CF - SBH / 2, L.HZ0 + (si + .5) * srun);
+      sm.userData.stairs = 1; sm.userData.drop = (si + 1) * srise; sm.userData.y0 = L.CF - SBH / 2;
+      stones.push(sm);
+    }
     var holeProxy = new T.Mesh(new T.BoxGeometry(fw, .004, fl), new T.MeshBasicMaterial({ visible: false })); holeProxy.position.set((L.HX0 + L.HX1) / 2, L.CF + .002, fz); PAR.add(holeProxy);
 
     // ---- stairs ----
     var steelDark = basic({ color: 0x6d6a60 });
     var nosing = basic({ color: 0xc89a46 });
-    var n = 10, run = (L.ST_TOP - L.ST_BOT) / n, rise = (L.CF - L.FL) / n;
-    for (var i = 0; i < n; i++) {
-      var top = L.CF - (i + 1) * rise, z1 = L.ST_TOP - i * run, z0 = z1 - run;
-      var st = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, top - L.FL + .0004, run), steelDark, tunL, tunAmb);
-      st.position.set((L.TX0 + L.TX1) / 2, (top + L.FL) / 2 - .0002, (z0 + z1) / 2); st.userData.stairs = 1;
-      var ns = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, .0008, .0012), nosing, tunL, tunAmb);
-      ns.position.set((L.TX0 + L.TX1) / 2, top + .0002, z0 + .0006); ns.userData.stairs = 1;
-    }
-    var stairsProxy = new T.Mesh(new T.BoxGeometry(L.TX1 - L.TX0, .03, L.ST_TOP - L.ST_BOT), new T.MeshBasicMaterial({ visible: false }));
-    stairsProxy.position.set(L.TXC, (L.CF + L.FL) / 2, (L.ST_TOP + L.ST_BOT) / 2); stairsProxy.rotation.x = -Math.atan2(L.CF - L.FL, L.ST_TOP - L.ST_BOT); PAR.add(stairsProxy);
-    var rail = rod(T, [L.TX0 + .0018, stairY(L.ST_TOP - .03) + .026, L.ST_TOP - .03], [L.TX0 + .0018, L.FL + .026, L.ST_BOT], .0007, nosing); PAR.add(rail); bakes.push([rail, tunL, tunAmb]);
+    var stairsProxy = new T.Mesh(new T.BoxGeometry(L.HX1 - L.HX0, .03, L.HZ1 - L.HZ0), new T.MeshBasicMaterial({ visible: false }));
+    stairsProxy.position.set((L.HX0 + L.HX1) / 2, (L.CF + L.FL) / 2, (L.HZ0 + L.HZ1) / 2); stairsProxy.rotation.x = Math.atan2(L.CF - L.FL, L.HZ1 - L.HZ0); PAR.add(stairsProxy);
+    var rail = rod(T, [L.TX0 + .0018, stairY(.034) + .026, .034], [L.TX0 + .0018, L.FL + .026, L.HZ1 + .002], .0007, nosing); PAR.add(rail); bakes.push([rail, tunL, tunAmb]);
 
     // ---- crew corridor ----
     var steelM = basic({ map: X.steel });
     var H = L.TCEIL - L.FL;
-    [L.TX0, L.TX1].forEach(function (x) {
-      add(lineWall(T, { x: x, z: L.TEND }, { x: x, z: .004 }, L.FL, L.TCEIL, .03, H, 40, 10), steelM, tunL, tunAmb);
-      add(lineWall(T, { x: x, z: .004 }, { x: x, z: L.ST_TOP + .002 }, L.FL, L.SLAB, .03, H, 20, 10), steelM, tunL, tunAmb);
-    });
-    add(rectXY(T, L.TX0, L.TX1, L.FL, L.SLAB, L.ST_TOP + .002, .03, H, 4, 10), steelM, tunL, tunAmb);
-    add(rectXZ(T, L.TX0, L.TX1, L.TEND, .004, L.TCEIL, .03, 4, 40), basic({ map: X.ceilSteel }), tunL, tunAmb);
-    var tunFloor = add(rectXZ(T, L.TX0, L.TX1, -.104, L.ST_BOT, L.FL + .0003, .016, 4, 30), basic({ map: X.lino }), tunL, tunAmb);
+    function wallZ(x, z0, z1, y1, nu) { add(lineWall(T, { x: x, z: z0 }, { x: x, z: z1 }, L.FL, y1, .03, H, nu || 20, 10), steelM, tunL, tunAmb); }
+    function wallX(z, x0, x1, y1) { add(lineWall(T, { x: x0, z: z }, { x: x1, z: z }, L.FL, y1, .03, H, 6, 10), steelM, tunL, tunAmb); }
+    wallZ(L.TX0, L.TEND, L.HZ0, L.TCEIL, 40); wallZ(L.TX0, L.HZ0, L.LZ1, L.SLAB);          // the long west wall, past the stairs to the landing
+    wallZ(L.TX1, L.TEND, L.VZ0, L.TCEIL, 30);                                              // the corridor's east wall, as far as the lobby
+    wallZ(L.TX1, L.HZ0, L.HZ1, L.SLAB);                                                     // between the stairs and the tunnel beside them
+    wallZ(L.TE, L.VZ0, L.LZ1, L.TCEIL, 40);                                                // the tunnel's outer wall
+    wallX(L.VZ0, L.TX1, L.TE, L.TCEIL); wallX(L.LZ1, L.TX0, L.TE, L.SLAB);                 // lobby end, landing end
+    var ceilM = basic({ map: X.ceilSteel });
+    add(rectXZ(T, L.TX0, L.TE, L.TEND, L.HZ0, L.TCEIL, .03, 6, 40), ceilM, tunL, tunAmb);
+    add(rectXZ(T, L.TX1, L.TE, L.HZ0, L.LZ1, L.TCEIL, .03, 4, 20), ceilM, tunL, tunAmb);
+    add(rectXZ(T, L.TX0, L.TX1, L.HZ1, L.LZ1, L.SLAB - .0003, .03, 4, 6), ceilM, tunL, tunAmb);
+    var tunFloor = add(rectXZ(T, L.TX0, L.TE, -.104, L.LZ1, L.FL + .0003, .016, 6, 40), basic({ map: X.lino }), tunL, tunAmb);
     // pipes along the ceiling
     var cream = basic({ color: 0xe8dcc0 }), red = basic({ color: 0x8e2f1f }), copper = basic({ color: 0xc27a43 });
     [[-.0085, -.1047, .0016, cream], [-.0042, -.1043, .0011, red], [.0062, -.105, .0021, cream], [.0022, -.1039, .0008, copper]].forEach(function (pp) {
@@ -655,21 +657,21 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     glowM.clippingPlanes = clip;
     var glows = [];
     function glow(x, y, z, s, op) { var sp = new T.Sprite(glowM.clone()); sp.material.opacity = op || .55; sp.position.set(x, y, z); sp.scale.setScalar(s); sp.renderOrder = 5; PAR.add(sp); glows.push(sp); return sp; }
-    tunL.slice(1, 6).forEach(function (l) {
+    tunL.slice(1, 7).forEach(function (l) {
       var b = new T.Mesh(new T.SphereGeometry(.0013, 12, 8), bulbM); b.position.set(l.p[0], l.p[1], l.p[2]); PAR.add(b);
       [0, Math.PI / 2].forEach(function (ry) { var c = new T.Mesh(new T.TorusGeometry(.0018, .00022, 4, 16), cageM); c.position.copy(b.position); c.rotation.y = ry; PAR.add(c); bakes.push([c, [], function () { return [.6, .55, .5]; }]); });
       glow(l.p[0], l.p[1], l.p[2], .012, .5);
     });
     // watertight door frame halfway, with its door swung back against the wall
     (function () {
-      var sh = new T.Shape(); sh.moveTo(L.TX0, L.FL); sh.lineTo(L.TX1, L.FL); sh.lineTo(L.TX1, L.TCEIL); sh.lineTo(L.TX0, L.TCEIL); sh.lineTo(L.TX0, L.FL);
-      var x0 = L.TXC - .0085, x1 = L.TXC + .0085, y0 = L.FL + .004, y1 = L.TCEIL - .0065, rr = .004;
+      var sh = new T.Shape(); sh.moveTo(L.TX1, L.FL); sh.lineTo(L.TE, L.FL); sh.lineTo(L.TE, L.TCEIL); sh.lineTo(L.TX1, L.TCEIL); sh.lineTo(L.TX1, L.FL);
+      var dmx = (L.TX1 + L.TE) / 2, x0 = dmx - .0085, x1 = dmx + .0085, y0 = L.FL + .004, y1 = L.TCEIL - .0065, rr = .004;
       var hole = new T.Path(); hole.moveTo(x0 + rr, y0); hole.lineTo(x1 - rr, y0); hole.quadraticCurveTo(x1, y0, x1, y0 + rr); hole.lineTo(x1, y1 - rr); hole.quadraticCurveTo(x1, y1, x1 - rr, y1);
       hole.lineTo(x0 + rr, y1); hole.quadraticCurveTo(x0, y1, x0, y1 - rr); hole.lineTo(x0, y0 + rr); hole.quadraticCurveTo(x0, y0, x0 + rr, y0); sh.holes.push(hole);
       var fg = new T.ExtrudeGeometry(sh, { depth: .003, bevelEnabled: false, curveSegments: 6 });
-      var f = add(fg, basic({ color: 0xe9e0c9 }), tunL, tunAmb); f.position.z = -.058 - .0015;
+      var f = add(fg, basic({ color: 0xe9e0c9 }), tunL, tunAmb); f.position.z = L.DZ + .0025 - .0015;
       // the door itself: closed when you come down, it takes a moment to open (hinged on the right)
-      doorPivot = new T.Group(); doorPivot.position.set(x1, 0, -.0605); PAR.add(doorPivot);
+      doorPivot = new T.Group(); doorPivot.position.set(x1, 0, L.DZ); PAR.add(doorPivot);
       var leaf = add(new T.BoxGeometry(x1 - x0, y1 - y0, .0014), basic({ color: 0xded3b8 }), tunL, tunAmb, 1, doorPivot); leaf.position.set(-(x1 - x0) / 2, (y0 + y1) / 2, 0);
       for (var k = 0; k < 2; k++) { var dg = add(new T.BoxGeometry(.0006, .003, .0012), red, tunL, tunAmb, 1, doorPivot); dg.position.set(-.0012, (y0 + y1) / 2 + (k ? .006 : -.006), 0); }
       doorWheel = new T.Group(); doorWheel.position.set(-(x1 - x0) / 2, (y0 + y1) / 2 + .004, 0); doorPivot.add(doorWheel);
@@ -1128,7 +1130,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     glows.forEach(function (g) { g.userData.op0 = g.material.opacity; });
 
     return {
-      HG: HG, ACC: ACC, X: X, doorPivot: doorPivot, doorWheel: doorWheel, doorProxy: doorProxy, lidPivot: lidPivot, lid: lid, holeProxy: holeProxy, stairsProxy: stairsProxy,
+      HG: HG, ACC: ACC, X: X, stones: stones, doorPivot: doorPivot, doorWheel: doorWheel, doorProxy: doorProxy, lidPivot: lidPivot, lid: lid, holeProxy: holeProxy, stairsProxy: stairsProxy,
       tunFloor: tunFloor, hallFloor: hallFloor, cabProxy: cabProxy, scaf: scaf, crane: crane, cr: cr, crState: crState,
       stair: stair, crane: crane,
       cabAt: cabAt, setCrane: setCrane, wheel: wheel, wheelSpin: wheelSpin, wheelProxy: wheelProxy, fx: fx, animate: animate, DX: DX, DZ: DZ, deckPoly: deckPoly, onDeck: onDeck, deck: deck, lid: lid, LIDY: LIDY, HX: HX, HZ: HZ, DECK: DECK, CAGE: CAGE, BC: { x: BCx, z: BCz }, box: box,
@@ -1275,8 +1277,28 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       for (var i = 0; i < st.band.length; i++) { var q = st.band[i]; if (q.y < yLow || q.y > yHigh) continue; var ddx = x - q.x, ddz = z - q.z; if (ddx * ddx + ddz * ddz < rr) return false; }
       return true;
     }
-    function inTunnel(x, z) { var q = toL(x, z); return q.z > -.112 && q.z < L.ST_BOT + .002 && q.x > L.TX0 && q.x < L.TX1; }
-    function tz(z) { return toW(L.TXC, Math.max(-.104, Math.min(L.ST_BOT - .004, z))); }
+    function inTunnel(x, z) {
+      var q = toL(x, z), X0 = L.TX0, X1 = L.TX1, E = L.TE;
+      if (q.x > X0 && q.x < X1 && q.z > -.112 && q.z < L.VZ0 + .001) return true;   // the corridor
+      if (q.x > X0 && q.x < E && q.z > L.VZ0 && q.z < L.HZ0) return true;           // the lobby by the stairs' head
+      if (q.x > X1 && q.x < E && q.z > L.VZ0 && q.z < L.LZ1) return true;           // the tunnel beside the stairs
+      if (q.x > X0 && q.x < E && q.z > L.HZ1 && q.z < L.LZ1) return true;           // the landing at the foot of the stairs
+      return false;
+    }
+    var TLV = [[L.TXC, L.HZ1 + .004], [L.TXC, .084], [.022, .084], [.022, L.DZ + .011], [.022, L.VZ0 + .014], [L.TXC, L.VZ0 + .002], [L.TXC, -.104]];
+    var TLS = [0]; for (var tli = 1; tli < TLV.length; tli++) TLS.push(TLS[tli - 1] + Math.hypot(TLV[tli][0] - TLV[tli - 1][0], TLV[tli][1] - TLV[tli - 1][1]));
+    var sEnd = TLS[TLS.length - 1], sDoorStop = TLS[3], sDoor = TLS[3] + .011;
+    function tPt(sv) { sv = Math.max(0, Math.min(sEnd, sv)); var i = 1; while (i < TLS.length - 1 && TLS[i] < sv) i++; var f = (sv - TLS[i - 1]) / (TLS[i] - TLS[i - 1] || 1), a = TLV[i - 1], b = TLV[i]; return toW(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); }
+    function tS(p) {   // where a spot lies along the walking line
+      var q = toL(p.x, p.z), best = 1e9, bs = 0;
+      for (var i = 1; i < TLV.length; i++) {
+        var a = TLV[i - 1], b = TLV[i], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.z - a[1]) * dz) / (l2 || 1)));
+        var d = Math.hypot(q.x - a[0] - dx * t, q.z - a[1] - dz * t); if (d < best) { best = d; bs = TLS[i - 1] + t * Math.sqrt(l2); }
+      }
+      return bs;
+    }
+    function tPath(s0, s1) { var out = []; if (s1 > s0) { for (var i = 1; i < TLS.length; i++) if (TLS[i] > s0 + 1e-6 && TLS[i] < s1 - 1e-6) out.push(tPt(TLS[i])); } else { for (var j = TLS.length - 2; j >= 0; j--) if (TLS[j] < s0 - 1e-6 && TLS[j] > s1 + 1e-6) out.push(tPt(TLS[j])); } out.push(tPt(s1)); return out; }
+    function tz(z) { return tPt(sEnd); }
     function segOK(a, b) { var n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .002); for (var i = 1; i <= n; i++) { var t = i / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (!hallOK(x, z) && !inTunnel(x, z)) return false; } return true; }
     function clampSeg(a, b) { var n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .002), last = { x: a.x, z: a.z }; for (var i = 1; i <= n; i++) { var t = i / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (!hallOK(x, z) && !inTunnel(x, z)) break; last = { x: x, z: z }; } return last; }
     var DOOR_T = toW(L.TXC, -.1), DOOR_H = toW(L.TXC, -.12);
@@ -1304,7 +1326,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function route(to) {
       var a = { x: S.x, z: S.z }, fromT = inTunnel(a.x, a.z) && !hallOK(a.x, a.z), toT = inTunnel(to.x, to.z) && !hallOK(to.x, to.z);
-      if (fromT && toT) return [tz(toL(to.x, to.z).z)];
+      if (fromT && toT) return tPath(tS(a), tS(to));
       if (fromT || toT) return [];   // the corridor and the hall only meet by way of the stair tower
       return hallRoute(a, to);
     }
@@ -1338,16 +1360,21 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
 
     // ---------- actions ----------
     function openHatch() {
-      if (S.hatchV || S.hatch >= 1) return; S.hatchV = 1; snd('creak', .7);
-      say(null, 'Tap the open hatch to take the stairs down.');
+      if (S.hatchV || S.hatch >= 1) return; S.hatchV = 1; snd('thump', .6); setTimeout(function () { snd('creak', .5); }, 350);
+      say(null, 'The floor stones sink into steps. Tap them to go down.');
     }
     function goDown() {
       if (S.q) return;
       if (S.hatch < 1) { openHatch(); return; }
       say('Going down', CRANE_ON ? 'Down the stairs under the cellar floor.' : 'From the bottom of these stairs it walks you to the music box by itself, keeping it in view. Tap the screen to stop and walk on your own.');
-      var STP = toW(L.TXC, L.ST_TOP + .005), SB = toW(L.TXC, L.ST_BOT - .004);
-      var keys = walkKeys([STP], L.CF + L.EYE, -.3, .05);
-      keys.push({ yaw: Math.PI + L.ACC.turn, pitch: -.55, d: .7 });
+      var STP = toW(L.TXC, L.HZ0 - .005), SB = toW(L.TXC, L.HZ1 + .004), here = toL(S.x, S.z), via = [];
+      if (here.z > L.HZ0 - .002) {   // you are beside or beyond the open stones: go round them, not over them
+        var side = here.x > (L.HX0 + L.HX1) / 2 ? L.HX1 + .008 : L.HX0 - .008;
+        if (Math.abs(here.x - (L.HX0 + L.HX1) / 2) < (L.HX1 - L.HX0) / 2 + .006) via.push(toW(side, here.z));
+        via.push(toW(side, L.HZ0 - .006));
+      }
+      var keys = walkKeys(via.concat([STP]), L.CF + L.EYE, -.3, .05);
+      keys.push({ yaw: L.ACC.turn, pitch: -.55, d: .7 });
       keys.push({ x: SB.x, z: SB.z, d: 2.6, lin: 1, steps: 1, pitch: -.3, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); } });
       keys.push({ pitch: -.04, d: .6 });
       play(keys, function () {
@@ -1373,8 +1400,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       say('To the music box', 'Up the stair tower and out onto the landing. Tap the screen to stop and look around on your own.');
       function corridor() {
         if (!S.auto) return;
-        if (S.door < 1 && toL(S.x, S.z).z > DOOR_Z) { play(walkKeys([tz(DOOR_Z + .011)], L.FL + L.EYE, -.02, .05), function () { if (S.auto) openDoor(corridor); }); return; }
-        play(walkKeys([tz(toL(E.x, E.z).z)], L.FL + L.EYE, .05, .05), function () { if (S.auto) tower(); });
+        var sh = tS({ x: S.x, z: S.z });
+        if (S.door < 1 && sh < sDoor) { play(walkKeys(tPath(sh, sDoorStop), L.FL + L.EYE, -.02, .05), function () { if (S.auto) openDoor(corridor); }); return; }
+        play(walkKeys(tPath(sh, sEnd), L.FL + L.EYE, .05, .05), function () { if (S.auto) tower(); });
       }
       function tower() {
         S.mode = 'anim';
@@ -1419,26 +1447,36 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function WALK_EYE(z) {
       var y = stairY(z) + L.EYE;
-      if (z < L.HZ0 + .002) y = Math.min(y, L.SLAB - .0028);
-      if (z < .004) y = Math.min(y, L.TCEIL - .006);
+      if (z > L.HZ1 - .008) y = Math.min(y, L.SLAB - .0028);   // under the cellar floor at the foot of the stairs
       return y;
+    }
+    // along the walking line, opening the watertight door on the way if it is shut
+    function alongTo(sTo, pitch, done) {
+      var s0 = tS({ x: S.x, z: S.z });
+      if (S.door < 1 && ((s0 < sDoor && sTo > sDoor) || (s0 > sDoor && sTo < sDoor))) {
+        var stop = s0 < sDoor ? sDoorStop : sDoor + .011;
+        play(walkKeys(tPath(s0, stop), L.FL + L.EYE, -.02), function () { openDoor(function () { alongTo(sTo, pitch, done); }); });
+        return;
+      }
+      play(walkKeys(tPath(s0, sTo), L.FL + L.EYE, pitch === undefined ? -.05 : pitch), done);
     }
     function goUp() {
       if (S.q) return;
       var st = B.stair;
       function toHatch() {
-        var pts = [toW(L.TXC, L.ST_BOT - .004)], STP = toW(L.TXC, L.ST_TOP + .005);
-        var keys = walkKeys(pts, L.FL + L.EYE, -.05);
-        keys.push({ yaw: L.ACC.turn, pitch: .35, d: .6 });
-        keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); } });
-        keys.push({ pitch: -.3, d: .5 });
+        if (tS({ x: S.x, z: S.z }) > .003) { alongTo(0, -.05, toHatch); return; }
+        var STP = toW(L.TXC, L.HZ0 - .005);
+        var keys = [{ yaw: Math.PI + L.ACC.turn, pitch: .35, d: .6 }];
+        var rise = EXPLORE && G.hatchUp;
+        keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); }, go: rise ? function () { S.hatchV = -1; snd('thump', .5); setTimeout(function () { snd('creak', .4); }, 300); } : null });
+        keys.push({ pitch: -.3, d: rise ? 1.25 : .5 });
         if (EXPLORE && G.hatchUp && startL && Math.hypot(startL.x - STP.x, startL.z - STP.z) < .09) {
           var sl = startL, yw = S.yaw;
           keys.push({ x: sl.x, z: sl.z, y: sl.y, d: Math.max(.6, Math.hypot(sl.x - STP.x, sl.z - STP.z) / .02), lin: 1, steps: 1, pitch: 0 });
           keys.push({ yaw: yw + Math.atan2(Math.sin(sl.yaw - yw), Math.cos(sl.yaw - yw)), pitch: sl.pitch, d: .7 });
         }
         play(keys, function () { S.mode = 'cellar'; S.door = 0; B.doorPivot.rotation.y = 0;
-          if (EXPLORE && G.hatchUp) { S.hatchV = -1; snd('creak', .5); setTimeout(function () { S.hatch = 0; S.hatchV = 0; G.hatchUp(); }, 1150); return; } say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
+          if (EXPLORE && G.hatchUp) { if (S.hatch > 0) S.hatchV = -1; setTimeout(function () { S.hatch = 0; S.hatchV = 0; G.hatchUp(); }, S.hatch > 0 ? 1150 : 150); return; } say('The cellar', 'Tap the open hatch to go back down, or leave the walk.'); });
       }
       say('Going up', 'Back up through the stair tower to the cellar.');
       leaveHall();
@@ -1455,12 +1493,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function walkTo(p) {
       if (S.q) return;
-      var here = toL(S.x, S.z).z, there = toL(p.x, p.z).z;
-      if (S.door < 1 && here > DOOR_Z && there < DOOR_Z - .002) {
-        var stop = tz(DOOR_Z + .011);
-        play(walkKeys([stop], L.FL + L.EYE, -.02), function () { openDoor(function () { walkTo(p); }); });
-        return;
-      }
+      if (inTunnel(S.x, S.z) && inTunnel(p.x, p.z)) { alongTo(tS(p), -.06); return; }
       var pts = route(p);
       if (!pts.length) { if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) toLanding(); return; }
       play(walkKeys(pts, L.FL + L.EYE, -.06));
@@ -1471,9 +1504,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       S.mode = 'anim';
       function fin() { S.mode = 'landing'; enterHall(); play([{ yaw: faceBoxYaw({ x: S.x, z: S.z }), pitch: -.35, d: .9 }]); say('The grand landing', 'Tap the floor or the music box to go down, or the doors behind you to go back up.'); done && done(); }
       if (inTunnel(S.x, S.z) && !hallOK(S.x, S.z)) {
-        var go = function () { play(walkKeys([tz(toL(E.x, E.z).z)], L.FL + L.EYE, .05, .05), function () { play(pathKeys(0, st.s.view, .1), fin); }); };
-        if (S.door < 1) { S.mode = 'lower'; play(walkKeys([tz(DOOR_Z + .011)], L.FL + L.EYE, -.02), function () { openDoor(function () { S.mode = 'anim'; go(); }); }); return; }
-        go(); return;
+        alongTo(sEnd, .05, function () { S.mode = 'anim'; play(pathKeys(0, st.s.view, .1), fin); }); return;
       }
       var f = st.at(st.Lt);
       play(walkKeys(route(f), L.FL + L.EYE, -.04), function () { play(pathKeys(st.Lt, st.s.view, .15), fin); });
@@ -1844,8 +1875,33 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       LEV.off += c - b; LEV.gov.rotation.y = c;
       var fly = LEV.gov.getObjectByName('fly'); if (fly && fly.rotation.y !== 0) fly.rotation.y = 0;
     }
+    // The floor stones over the stairs wear the cellar floor's own texture, read from the house at their own spots,
+    // so they look like the floor around them before they sink, and the same stones as the house showed.
+    var SKIN = { done: false, tries: 0 };
+    function stoneSkin() {
+      if (!G.__floorUV || !B.stones) return;
+      var fm = null, v = new T.Vector3(), ok = true;
+      mbG.updateMatrixWorld(true);
+      B.stones.forEach(function (m) {
+        if (!ok) return;
+        var pa = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+        for (var i = 8; i < 12; i++) {
+          v.set(m.position.x + pa.getX(i), L.CF, m.position.z + pa.getZ(i)); mbG.localToWorld(v);
+          var r = G.__floorUV(v.x, v.z, v.y); if (!r) { ok = false; return; }
+          uv.setXY(i, r.u, r.v); fm = r.mesh;
+        }
+        uv.needsUpdate = true;
+      });
+      if (!ok || !fm) return;
+      var fc = new T.Color(G.__stoneTint || 0xf69754); G.__floorCol = fm.material.color && fm.material.color.getHexString();
+      var top = new T.MeshBasicMaterial({ map: fm.material.map, color: fc, toneMapped: false, side: T.DoubleSide }); top.clippingPlanes = B.stones[0].material[2].clippingPlanes || null;
+      var side = new T.MeshBasicMaterial({ map: fm.material.map, color: fc.clone().multiplyScalar(.6), toneMapped: false }); side.clippingPlanes = top.clippingPlanes;
+      B.stones.forEach(function (m) { m.material = [side, side, top, m.material[3], side, side]; });
+      SKIN.done = true;
+    }
     // the pair of doors between the stair tower and the landing
     var HD = { a: 0, force: false };
+    var REV = { t: 1, was: false };   // how far the box is into its spin-up after it starts
     function doorsStep(dt) {
       var st = B.stair; if (!st || !st.doors || !st.doors.length) return;
       var f = { x: (S.x - L.AP.x) / .008, z: (L.AP.z - S.z) / .008 }, h = (S.y - L.FL) / .008, H = L.HALL;
@@ -2170,7 +2226,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       V.dirty && V.dirty();
     }
     // ---------- the watertight door, and drawing only the lower level once you are past it ----------
-    var DOOR_Z = -.0605;
+    var DOOR_Z = L.DZ;
     function openDoor(then) {
       if (S.door >= 1) { then && then(); return; }
       say('The watertight door', 'Spinning the wheel to undog the door. It is heavy.');
@@ -2190,7 +2246,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         hallParts = []; var bx = new T.Box3(), inv = new T.Matrix4(); mbG.updateMatrixWorld(true); inv.copy(mbG.matrixWorld).invert();
         var pick = function (o) {
           if (o === B.fx || o === G.mbW || o === G.mbF) return; bx.setFromObject(o); if (bx.isEmpty()) return; bx.applyMatrix4(inv);
-          if (bx.max.z < L.ST_BOT - .002) hallParts.push(o);   // wholly beyond the foot of the stairs
+          if (bx.max.z < L.VZ0 - .006) hallParts.push(o);   // wholly beyond the foot of the stairs
         };
         HG.children.forEach(function (o) { if (o !== B.ACC) pick(o); });
         mbG.children.forEach(function (o) { if (o !== HG) pick(o); });
@@ -2644,7 +2700,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var o = hit.object, p = HG.worldToLocal(hit.point.clone());
       if (st.proxies.indexOf(o) >= 0 || o === st.towerProxy || o === st.exitProxy) { toLanding(); return; }
       if (o === B.stairsProxy || o.userData.stairs) { goUp(); return; }
-      if (o === B.doorProxy && S.door < 1) { walkTo(toW(L.TXC, -.09)); return; }
+      if (o === B.doorProxy && S.door < 1) { walkTo(toW(.022, .03)); return; }
       if (o === B.lid || boxMeshes().indexOf(o) >= 0) { onBox(); return; }
       if (o === B.deck || inDais(p)) { walkTo(st.D); return; }
       if (o.parent === st.g && p.y > L.FL + .012) { toLanding(); return; }
@@ -2725,6 +2781,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       resize: function (k) { resizeBox(k); },
       _phys: function () { return PHS; },   // for checking the mechanics
       _fanAngles: function () { leverPrep(); return fanAngles(); },
+      _up: function () { goUp(); },
       _free: function () { return { FREE: FREE, LEV: LEV, B: B, start: freeStart, grounds: grounds, S: S, nav: B.stair && B.stair.nav, st: B.stair, tap: freeTap }; },
       _wind: function () { windByHand(); }, _goUp: function () { goUp(); }, _toLanding: function (cb) { toLanding(cb); }, _fromLanding: function (cb) { fromLanding(cb); },
       _route: function (a, b) { return hallRoute(a, b); }, _ok: function (x, z, m) { return hallOK(x, z, m); }, _segOK: function (a, b) { return segOK(a, b); },
@@ -2734,7 +2791,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       step: function (dt) {
         dt = Math.min(.05, dt || .016); S.t += dt;
         if (S.hatchV) { S.hatch = Math.max(0, Math.min(1, S.hatch + (S.hatchV > 0 ? 1 : -1) * dt / 1.1)); if (S.hatch >= 1 || S.hatch <= 0) S.hatchV = 0; }
-        B.lidPivot.rotation.z = ease(S.hatch) * 1.86;
+        if (B.stones && !SKIN.done && SKIN.tries++ < 60) { try { stoneSkin(); } catch (x) { } }
+        if (B.stones) B.stones.forEach(function (m, i) { var k = Math.max(0, Math.min(1, (S.hatch * 1.45 - i * .05))); m.position.y = m.userData.y0 - m.userData.drop * ease(k); });
         if (S.mode === 'free' && !S.q) freeStep(dt);
         else if ((S.mode === 'lower' || S.mode === 'landing') && S.inHall && !S.q && !S.auto && !(TOUR && !TOUR.stop) && B.stair && B.stair.nav) freeStart(true);
         if (S.mode !== 'free' && document.body.classList.contains('free')) { document.body.classList.remove('free'); FREE.stick = null; stickUI(null); }
@@ -2747,7 +2805,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         if (ad) { var stx = stopKind() === 'lid' ? 'Step out onto the music box' : 'Step out onto the platform'; if (stepBtn.textContent !== stx) stepBtn.textContent = stx; }
         // once you are past the watertight door, only the lower level is drawn
         cull(S.mode !== 'cellar' && S.door > 0 && toL(S.x, S.z).z < -.045);
-        if (EXPLORE) hallShow(S.mode !== 'cellar' && toL(S.x, S.z).z < L.ST_BOT + .006);
+        if (EXPLORE) hallShow(S.mode !== 'cellar' && (inTunnel(S.x, S.z) ? tS({ x: S.x, z: S.z }) > sDoor - .004 : toL(S.x, S.z).z < L.HZ0));
         if (S.mode === 'lower' && !S.inHall && hallOK(S.x, S.z, .002)) enterHall();
         if (S.wind) {
           var W = S.wind; W.t += dt; var e0 = Math.min(1, W.t / W.dur), e = e0 < .12 ? e0 * e0 / .24 : e0 > .88 ? 1 - (1 - e0) * (1 - e0) / .24 : (e0 - .06) / .88;   // eases in and out, steady in between
@@ -2762,7 +2820,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         try { leverStep(dt); } catch (x) { }
         try { doorsStep(dt); } catch (x) { }
         if (S.mode !== 'free' && stickEl.style.display !== 'none') stickUI(null);
-        if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
+        var playNow = S.inHall && mbM.setBeat && SPRING.wind > 0 && !SPRING.paused && !document.hidden;
+        if (playNow && !REV.was) REV.t = 0; REV.was = !!playNow;
+        if (S.inHall && mbM.setBeat) { if (playNow) { REV.t += dt * SLOW.k; var rv = REV.t >= .3 ? 1 : (1 - Math.exp(-REV.t / .1)) / (1 - Math.exp(-3)); try { music(dt * SLOW.k * Math.min(1, rv)); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
         if (!culled || S.inHall) B.animate(S.t, dt);
         if (cam.view && cam.view.enabled) cam.clearViewOffset();
         var fovT = Math.max(14, Math.min(90, baseFov() / S.zoom)); if (Math.abs(cam.fov - fovT) > .05) { cam.fov = fovT; cam.updateProjectionMatrix(); }
@@ -7345,6 +7405,37 @@ three/build/three.module.js:
   // The trapdoor itself, drawn on the house's cellar floor where the stairs go down, so you can see it
   // and tap it. It is the same opening the walk below uses: oak boards in a brass frame, with a ring to lift.
   var lid = null, quad = null, lidTry = 0;
+  // The cellar floor's own texture at a spot (world x, z, near height y): the floor mesh and its texture coordinates there.
+  // The stones over the stairs wear exactly this, so they look like the floor around them.
+  var floorMesh = null;
+  window.__floorUV = function (px, pz, py) {
+    var d = D(); if (!d || !d.scene) return null;
+    var sc = V(d.scene), mbG = window.mbG, hits = null;
+    function under(o) { for (var p = o; p; p = p.parent) if (p === mbG || p.name === 'cellarTrapdoor') return true; return false; }
+    function tryMesh(o) {
+      var g = o.geometry, pa = g && g.attributes && g.attributes.position, uv = g && g.attributes && g.attributes.uv; if (!pa || !uv) return null;
+      if (!g.boundingBox) g.computeBoundingBox();
+      var bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (px < bb.min.x - 1e-4 || px > bb.max.x + 1e-4 || pz < bb.min.z - 1e-4 || pz > bb.max.z + 1e-4 || py < bb.min.y - .01 || py > bb.max.y + .01) return null;
+      var e = o.matrixWorld.elements, idx = g.index, n = idx ? idx.count : pa.count;
+      function w(i) { var x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; }
+      for (var t = 0; t + 2 < n; t += 3) {
+        var i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+        var A = w(i0), B = w(i1), C = w(i2); if (Math.abs((A[1] + B[1] + C[1]) / 3 - py) > .004) continue;
+        var v0x = C[0] - A[0], v0z = C[2] - A[2], v1x = B[0] - A[0], v1z = B[2] - A[2], v2x = px - A[0], v2z = pz - A[2];
+        var d00 = v0x * v0x + v0z * v0z, d01 = v0x * v1x + v0z * v1z, d11 = v1x * v1x + v1z * v1z, d20 = v2x * v0x + v2z * v0z, d21 = v2x * v1x + v2z * v1z, den = d00 * d11 - d01 * d01;
+        if (Math.abs(den) < 1e-18) continue;
+        var bu = (d11 * d20 - d01 * d21) / den, bv = (d00 * d21 - d01 * d20) / den;
+        if (bu < -1e-6 || bv < -1e-6 || bu + bv > 1 + 1e-6) continue;
+        var u = uv.getX(i0) * (1 - bu - bv) + uv.getX(i2) * bu + uv.getX(i1) * bv, v = uv.getY(i0) * (1 - bu - bv) + uv.getY(i2) * bu + uv.getY(i1) * bv;
+        return { mesh: o, u: u, v: v };
+      }
+      return null;
+    }
+    if (floorMesh) { var r0 = tryMesh(floorMesh); if (r0) return r0; }
+    sc.updateMatrixWorld(true);
+    sc.traverse(function (o) { if (hits || !o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.material || !o.material.map || under(o)) return; var r = tryMesh(o); if (r) { hits = r; floorMesh = o; } });
+    return hits;
+  };
   function V(x) { return typeof x === 'function' ? x() : x; }   // the page's dbg gives some of these as values, some as functions
   function makeLid() {
     var d = D(), L = window.WALK_LAYOUT, toW = window.WALK_TOW; if (!d || !L || !toW || !d.room3 || !d.scene) return null;
@@ -7359,16 +7450,32 @@ three/build/three.module.js:
     var p0 = spot(c.x, y, c.z), px = spot(c.x + 1, y, c.z).sub(p0), pz = spot(c.x, y, c.z + 1).sub(p0);
     var g = new Mesh(new Box(.0001, .0001, .0001), new Mat({ visible: false })); g.name = 'cellarTrapdoor';
     g.position.copy(p0); g.rotation.y = -Math.atan2(px.z, px.x);
-    var oak = new Mat({ color: 0x8a5a32, roughness: .8 }), oakD = new Mat({ color: 0x5e3a1f, roughness: .85 }), brass = new Mat({ color: 0xd3a64a, roughness: .35, metalness: .9 });
-    function part(w, h, l, x, yy, z, m) { var o = new Mesh(new Box(w, h, l), m); o.position.set(x, yy, z); g.add(o); return o; }
-    // the lid: five boards along its length, with two battens across, inside a brass rim
-    for (var k = 0; k < 5; k++) part(fw / 5 - .0002, .0007, fl - .0006, -fw / 2 + (k + .5) * fw / 5, .00035, 0, k % 2 ? oak : oakD);
-    [-fl * .3, fl * .3].forEach(function (z) { part(fw - .001, .0004, .0024, 0, .0009, z, oakD); });
-    part(.0012, .0005, fl + .0024, -fw / 2 - .0006, .00025, 0, brass); part(.0012, .0005, fl + .0024, fw / 2 + .0006, .00025, 0, brass);
-    part(fw + .0024, .0005, .0012, 0, .00025, -fl / 2 - .0006, brass); part(fw + .0024, .0005, .0012, 0, .00025, fl / 2 + .0006, brass);
-    // the lifting ring and its plate, at the end you would pull from
-    part(.0034, .0003, .0034, 0, .00085, fl / 2 - .006, brass);
-    [[0, -.0016], [0, .0016], [-.0016, 0], [.0016, 0]].forEach(function (q) { part(q[0] ? .0006 : .003, .0005, q[0] ? .003 : .0006, q[0], .0011, fl / 2 - .006 + q[1], brass); });
+    // ten of the floor's own stones, lying flush: the same stones that sink into steps when you go down
+    var SN = 10, srun = fl / SN, under0 = new Mat({ color: 0x3b2414, roughness: 1 });
+    var u0 = new Mesh(new Box(fw, .0002, fl), under0); u0.position.set(0, -.0004, 0); g.add(u0);   // the dark joints between the stones
+    var edge = new Mat({ color: 0x5a3a22, roughness: 1 });   // the dark joint round the stones, as on the walk below
+    [[-fw / 2 - .0006, fl + .0024, .0012], [fw / 2 + .0006, fl + .0024, .0012]].forEach(function (q) { var e2 = new Mesh(new Box(q[2], .0004, q[1]), edge); e2.position.set(q[0], 0, 0); g.add(e2); });
+    [-fl / 2 - .0006, fl / 2 + .0006].forEach(function (z) { var e3 = new Mesh(new Box(fw, .0004, .0012), edge); e3.position.set(0, 0, z); g.add(e3); });
+    var skin = null, tops = [];
+    for (var k = 0; k < SN; k++) {
+      var geo = new Box(fw - .0003, .0006, srun - .0004), zc = -fl / 2 + (k + .5) * srun;
+      var m = new Mesh(geo, new Mat({ color: 0xc58a58, roughness: .9 })); m.position.set(0, -.0003 + .00001, zc); g.add(m); tops.push(m);
+    }
+    g.userData.skin = function () {   // once the floor is there to read, give the stones its texture at their own spots
+      var fm = null;
+      tops.forEach(function (m) {
+        var gg = m.geometry, pa = gg.attributes.position, uv = gg.attributes.uv; m.updateMatrixWorld(true);
+        for (var i = 8; i < 12; i++) {   // the top face of a box
+          var v = new V3(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m.matrixWorld), r = window.__floorUV(v.x, v.z, y);
+          if (!r) return; uv.setXY(i, r.u, r.v); fm = r.mesh;
+        }
+        uv.needsUpdate = true;
+      });
+      if (!fm) return false;
+      var mat = new Mat({ map: fm.material.map, color: window.__stoneTintHouse || 0xd17e4f, roughness: fm.material.roughness !== undefined ? fm.material.roughness : .9, metalness: 0 });
+      tops.forEach(function (m) { m.material = [m.material, m.material, mat, m.material, m.material, m.material]; });
+      return true;
+    };
     sc.add(g);
     var hw = fw / 2 + .0012, hl = fl / 2 + .0012;
     quad = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(function (q) { var w2 = toW((L.HX0 + L.HX1) / 2 + q[0], (L.HZ0 + L.HZ1) / 2 + q[1]); return spot(w2.x, y + .0005, w2.z); });
@@ -7406,6 +7513,7 @@ three/build/three.module.js:
     var on = inCellar(), d = D();
     if (window.PRELOAD && !prepped && d && window.ready3 && window.view3d && window.walkInit) setTimeout(window.hatchPrep, 0);
     if (!lid && d && window.ready3 && lidTry < 50) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
+    if (lid && !lid.userData.skinned && (lid.userData.skinTry = (lid.userData.skinTry || 0) + 1) < 40) { try { if (lid.userData.skin()) { lid.userData.skinned = true; d.draw && d.draw(); } } catch (e) { } }
     var see = false; try { see = on && d.inside() > 0; } catch (e) { }
     if (lid && lid.visible !== see) { lid.visible = see; try { d.draw(); } catch (e) { } }
     var showB = on && (!window.EXPLORE || !lid);   // the explore page keeps the screen clear: you tap the trapdoor itself (the button stays only if it could not be drawn)
