@@ -1819,7 +1819,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var px = (q.x + 1) / 2 * innerWidth, py = (1 - q.y) / 2 * innerHeight, dpx = Math.hypot(px - cx, py - cy);
       // the whole arm counts too: its middle point
       var m = new T.Vector3(); LEV.lv.getWorldPosition(m); m.lerp(w, .5); var q2 = m.clone().project(cam), dpx2 = Math.hypot((q2.x + 1) / 2 * innerWidth - cx, (1 - q2.y) / 2 * innerHeight - cy);
-      var d = Math.min(dpx, dpx2); if (d > 30) return null;
+      var pv = new T.Vector3(); LEV.lv.getWorldPosition(pv); var q3 = pv.clone().project(cam), dpx3 = Math.hypot((q3.x + 1) / 2 * innerWidth - cx, (1 - q3.y) / 2 * innerHeight - cy);   // and its pivot
+      var d = Math.min(dpx, dpx2, dpx3); if (d > 44) return null;   // a fingertip's width of any part of it, from wherever you can see it
       var dist = w.distanceTo(cam.position), dir = w.clone().sub(cam.position).normalize(), rc = new T.Raycaster(cam.position.clone(), dir, .001, dist * .97);
       var fly = LEV.gov.getObjectByName('fly');
       var b = rc.intersectObjects(blockers.concat(boxMeshes()), false).filter(function (h) { for (var p = h.object; p; p = p.parent) if (p === LEV.lv || p === fly) return false; return true; })[0];
