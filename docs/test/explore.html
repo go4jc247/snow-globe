@@ -1568,7 +1568,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       }
       if (S.wind) return;
       if (SPRING.wind >= .999) { say('Fully wound', 'The spring is already wound all the way, 6 of 6 turns.' + (LEV.engaged ? ' Tap the stop lever by the fan to let it play.' : '')); return; }
-      SPRING.paused = true; try { mbM.setRunning(false); } catch (e) { } MB.t0 = null;   // the music stops while it winds
+      // the ratchet holds the arbor while it is wound, and the drum keeps driving the gears: if it is playing, it goes on playing
       // one tap winds all the way: one full turn of the wheel for each turn of the spring, ending with part of a turn if that is all it takes
       var w0 = SPRING.wind, w1 = 1, turns = (w1 - w0) * 6;
       S.wind = { t: 0, w0: w0, w1: w1, turns: turns, dur: Math.max(.5, turns * .76), done: 0, ang0: -B.wheelSpin.rotation.z };
@@ -1846,7 +1846,6 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       return b ? null : { d: d };
     }
     function tapLever() {
-      if (S.wind) { say(null, 'Wait for the winding to finish.'); return; }
       if (LEV.engaged) {
         leverSet(false);
         if (SPRING.wind <= 0) say('The stop lever', 'Swung away from the fan, but the spring is run down. Tap the winding wheel to wind it.');
@@ -2662,7 +2661,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
           try { if (window.__keyTurn) window.__keyTurn((cur - W.done) * Math.PI * 2); } catch (x) { }   // the gold key outside is on the same shaft: it turns with the wheel
           W.done = cur;
           SPRING.wind = Math.max(SPRING.wind, W.w0 + (W.w1 - W.w0) * e); setW(SPRING.wind);
-          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; SPRING.paused = LEV.engaged; SPRING.stalled = false; try { mbM.setRunning(!LEV.engaged); } catch (x) { } MB.lastB = null; say('Winding by hand', 'Fully wound: 6 of 6 turns.' + (LEV.engaged ? ' Tap the stop lever by the fan to let it play.' : ' It plays again from where it stopped.')); }
+          if (e0 >= 1) { B.wheelSpin.rotation.z %= Math.PI * 2; S.wind = null; var wasOn = !SPRING.paused; SPRING.paused = LEV.engaged; SPRING.stalled = false; try { mbM.setRunning(!LEV.engaged); } catch (x) { } if (!wasOn) MB.lastB = null; say('Winding by hand', 'Fully wound: 6 of 6 turns.' + (LEV.engaged ? ' Tap the stop lever by the fan to let it play.' : ' It keeps playing.')); }
         }
         try { leverStep(dt); } catch (x) { }
         if (S.inHall && mbM.setBeat) { if (SPRING.wind > 0 && !SPRING.paused && !document.hidden) { try { music(dt * SLOW.k); } catch (e) { } } else if (MB) { MB.t0 = null; try { if (!window.NOBLUR) restTeeth(dt * SLOW.k); } catch (e) { } } }
