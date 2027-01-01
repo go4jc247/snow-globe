@@ -201,10 +201,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     CEIL: -.0105,                        // hall ceiling: raised into the space above the cellar, just under the base's top
     RI: .07, RO: .2835,                  // hall inner and outer wall radius
     HA: 49.4 * Math.PI / 180,            // hall half angle
-    HX0: -.011, HX1: .009, HZ0: .010, HZ1: .068,   // new hatch opening in the cellar floor
+    HX0: -.0350, HX1: .0253, HZ0: -.0262, HZ1: .0564,   // the stairway through the cellar floor: the head of the first step to the foot of the last
     TX0: -.012, TX1: .010, TXC: -.001,   // corridor walls and centre line
     ST_TOP: .068, ST_BOT: -.012,         // (old) stairs run; ST_BOT still marks where the corridor begins
-    TE: .034, DZ: .066, LZ1: .094, VZ0: -.034,   // the way down now: stairs fall away from the music room (+z) to a landing (to LZ1),
+    TE: .051, TT0: .027, DZ: .0544, LZ1: .094, LX0: -.0282, VZ0: -.048, VZ1: -.034,   // the way down now: stairs fall away from the music room (+z) to a landing (to LZ1),
                                          // where a watertight door (at DZ) opens into a tunnel beside the stairs (out to TE) that
                                          // runs back past the stairs' head to a small lobby (from VZ0) and on down the corridor
     TCEIL: -.1025, TEND: -.109,          // corridor ceiling, corridor end
@@ -217,6 +217,10 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
   // Move the hatch, stairs and corridor together: turn (radians) swings the whole module round
   // the centre of the base, dx/dz then slide it (cellar units: 0.008 is about one foot).
   L.ACC = { turn: 0, dx: 0, dz: 0 };
+  // The cellar floor's own stones that sink to make the stairs: [row, x0, x1, z0, z1] (the stone's top, in the cellar frame).
+  // Each row becomes one step (row 2 is the first, row 9 sinks all the way to the floor below). Read from the house's floor.
+  L.STONES = [[2,-0.0216,-0.0099,-0.0262,-0.0137],[2,-0.0091,0.0025,-0.0262,-0.0137],[2,0.0033,0.0182,-0.0262,-0.0137],[3,-0.0257,-0.0106,-0.0129,-0.0025],[3,-0.0098,0.0067,-0.0129,-0.0025],[3,0.0075,0.0219,-0.0129,-0.0025],[4,-0.0184,-0.0061,-0.0017,0.0083],[4,-0.0054,0.0101,-0.0017,0.0083],[4,0.0109,0.0247,-0.0017,0.0083],[5,-0.0232,-0.0083,0.0091,0.0208],[5,-0.0075,0.0075,0.0091,0.0208],[5,0.0083,0.0228,0.0091,0.0208],[6,-0.0196,-0.0048,0.0216,0.0327],[6,-0.004,0.0118,0.0216,0.0327],[6,0.0126,0.0243,0.0216,0.0327],[7,-0.0217,-0.0098,0.0335,0.0449],[7,-0.009,0.0043,0.0335,0.0449],[7,0.0051,0.0213,0.0335,0.0449],[8,-0.0344,-0.0183,0.0457,0.0556],[8,-0.0175,-0.0062,0.0457,0.0556],[8,-0.0054,0.0064,0.0457,0.0556],[8,0.0072,0.0184,0.0457,0.0556],[9,-0.0276,-0.0169,0.0564,0.0686],[9,-0.0161,-0.0042,0.0564,0.0686],[9,-0.0034,0.0112,0.0564,0.0686],[9,0.012,0.0247,0.0564,0.0686]];
+  L.JOINT = .0006; L.RISE = (L.CF - L.FL) / 8; L.STONE_Y = -.0968;   // half a joint; one step's rise; the bedding under the stones
   G.WALK_LAYOUT = L;
   // The ride-on crane is kept in the code but switched off: the grand staircase and bridge take you to the box now.
   var CRANE_ON = false;
@@ -229,7 +233,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var C = [-0.01804268, 0.04236109], U = [0.9805806756909201, -0.19611613513818402], N = [0.19611613513818402, 0.9805806756909201];
     return '{vec2 d_=' + v + '.xz-vec2(' + f(C[0]) + ',' + f(C[1]) + ');float X_=d_.x*' + f(U[0]) + '+d_.y*' + f(U[1]) + ',Z_=d_.x*' + f(N[0]) + '+d_.y*' + f(N[1]) + ';' +
       'float e_=X_-' + f(L.AP.x + A.dx) + ',g_=Z_-' + f(L.AP.z + A.dz) + ';float lx_=' + f(L.AP.x) + '+e_*' + f(c) + '-g_*' + f(s) + ',lz_=' + f(L.AP.z) + '+e_*' + f(s) + '+g_*' + f(c) + ';' +
-      'if(lx_>' + f(L.HX0) + '&&lx_<' + f(L.HX1) + '&&lz_>' + f(L.HZ0) + '&&lz_<' + f(L.HZ1) + '&&' + v + '.y<-.0895&&' + v + '.y>-.1035)discard;}';
+      'if(' + v + '.y<-.0895&&' + v + '.y>-.1035&&(' + L.STONES.map(function (q) { var j = L.JOINT; return '(lx_>' + f(q[1] - j) + '&&lx_<' + f(q[2] + j) + '&&lz_>' + f(q[3] - j) + '&&lz_<' + f(q[4] + j) + ')'; }).join('||') + '))discard;}';
   };
 
   function dirP(r, a) { return { x: L.AP.x + r * Math.sin(a), z: L.AP.z - r * Math.cos(a) }; }
@@ -567,7 +571,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     // ---- light sets used for baking ----
     var warm = [1, .8, .55], lamp = [1, .74, .45], bulb = [1, .88, .66];
     var tunL = [];
-    [[L.TXC, .04], [.022, .082], [.022, .03], [.016, -.016], [L.TXC, -.052], [L.TXC, -.08], [L.TXC, -.103]].forEach(function (q) { tunL.push({ p: [q[0], L.TCEIL - .006, q[1]], c: bulb, k: .00016, s: .0004 }); });
+    [[-.001, .02], [.0, .082], [.039, .03], [.039, -.02], [.02, -.041], [L.TXC, -.066], [L.TXC, -.09]].forEach(function (q) { tunL.push({ p: [q[0], L.TCEIL - .006, q[1]], c: bulb, k: .00016, s: .0004 }); });
     tunL.push({ p: [L.TXC, L.CF + .03, .04], c: [1, .9, .75], k: .0005, s: .0012 }); // cellar light through the hatch
     tunL.local = true;
     var tunAmb = function (y) { return [.36, .33, .28]; };
@@ -598,56 +602,68 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     var dark = basic({ color: 0x5a3a22 });
     var brassB = basic({ color: 0xd3a64a });
     var cellarAmb = function () { return [.85, .8, .72]; };
-    var fz = (L.HZ0 + L.HZ1) / 2, fl = L.HZ1 - L.HZ0, fw = L.HX1 - L.HX0;
-    [[L.HX0 - .0006, fz, .0012, fl + .0024], [L.HX1 + .0006, fz, .0012, fl + .0024]].forEach(function (b) {
-      var m = add(new T.BoxGeometry(b[2], L.CF - L.SLAB + .0008, b[3]), dark, tunL, tunAmb); m.position.set(b[0], (L.CF + L.SLAB) / 2 - .0002, b[1]);
-    });
-    [[L.HZ0 - .0006], [L.HZ1 + .0006]].forEach(function (b) {
-      var m = add(new T.BoxGeometry(fw, L.CF - L.SLAB + .0008, .0012), dark, tunL, tunAmb); m.position.set((L.HX0 + L.HX1) / 2, (L.CF + L.SLAB) / 2 - .0002, b[0]);
-    });
-    // The way down is ten of the floor's own stones. Closed, they lie flush with the floor; opened, they sink one after
-    // another, each to its own depth, and become the steps. Their tops take the cellar floor's texture once the house is there.
-    var lidPivot = null, stones = [], stoneMats = null;
-    var SN = 10, srun = fl / SN, srise = (L.CF - L.FL) / SN, SBH = L.CF - L.FL + .006;
-    var stoneTex = X.stone || null;
-    var sSide = basic({ color: 0x9a6a44 }), sBot = basic({ color: 0x5a3a22 }), sTop = basic({ color: 0xc58a58 });
-    for (var si = 0; si < SN; si++) {
-      var sg = new T.BoxGeometry(fw - .0003, SBH, srun - .0004);
-      var sm = add(sg, [sSide, sSide, sTop, sBot, sSide, sSide], [], cellarAmb);
-      sm.position.set((L.HX0 + L.HX1) / 2, L.CF - SBH / 2, L.HZ0 + (si + .5) * srun);
-      sm.userData.stairs = 1; sm.userData.drop = (si + 1) * srise; sm.userData.y0 = L.CF - SBH / 2;
+    // Under each of the floor's stones that sink, a stone body down to the floor below, so the sunk stone is a solid step.
+    // The stone's own top is a copy of the house's floor (made by the page), and sinks with its body.
+    var lidPivot = null, stones = [];
+    var sSide = basic({ color: 0xb3713f }), sTop = basic({ color: 0x5a3a22 });
+    L.STONES.forEach(function (q) {
+      var j = L.JOINT, w = q[2] - q[1] + 2 * j, d = q[4] - q[3] + 2 * j, top = -.0972, h = top - L.FL + .006;
+      var bg = new T.BoxGeometry(w, h, d);
+      var sm = add(bg, [sSide, sSide, sTop, sTop, sSide, sSide], [], cellarAmb);
+      sm.position.set((q[1] + q[2]) / 2, top - h / 2, (q[3] + q[4]) / 2);
+      sm.userData.stairs = 1; sm.userData.row = q[0]; sm.userData.drop = (q[0] - 1) * L.RISE; sm.userData.y0 = top - h / 2;
       stones.push(sm);
-    }
-    var holeProxy = new T.Mesh(new T.BoxGeometry(fw, .004, fl), new T.MeshBasicMaterial({ visible: false })); holeProxy.position.set((L.HX0 + L.HX1) / 2, L.CF + .002, fz); PAR.add(holeProxy);
+    });
+    // The stairwell's sides: the cut edge of the stones that stay, straight down to the floor below, following every joint
+    var wallGeo = (function () {
+      var R0 = .0002, X0 = L.HX0 - .002, Z0 = L.HZ0 - .002, NX = Math.ceil((L.HX1 - L.HX0 + .004) / R0), NZ = Math.ceil((L.HZ1 + .0125 - L.HZ0 + .004) / R0), cov = [];
+      for (var iz = 0; iz < NZ; iz++) { cov.push([]); for (var ix = 0; ix < NX; ix++) { var x = X0 + (ix + .5) * R0, z = Z0 + (iz + .5) * R0; cov[iz].push(L.STONES.some(function (q) { var jj = L.JOINT; return x > q[1] - jj && x < q[2] + jj && z > q[3] - jj && z < q[4] + jj; })); } }
+      function open(ix, iz) { var x = X0 + (ix + .5) * R0, z = Z0 + (iz + .5) * R0; return z > L.HZ1 && x > L.LX0 && x < L.TE; }   // the landing opens off the foot of the stairs
+      function on(ix, iz) { return iz >= 0 && iz < NZ && ix >= 0 && ix < NX && cov[iz][ix]; }
+      var P = [], UV = [], y0 = L.STONE_Y, y1 = L.FL - .002, K = 31.25;
+      function quad(ax, az, bx, bz) {   // a wall from a to b, seen from its left
+        var l = Math.hypot(bx - ax, bz - az);
+        P.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
+        UV.push(0, y0 * K, l * K, y0 * K, l * K, y1 * K, 0, y0 * K, l * K, y1 * K, 0, y1 * K);
+      }
+      // runs of boundary between a covered cell and an uncovered one, merged along rows and columns
+      for (var iz2 = 0; iz2 <= NZ; iz2++) { var st = -1; for (var ix2 = 0; ix2 <= NX; ix2++) { var e = ix2 < NX && on(ix2, iz2) !== on(ix2, iz2 - 1) && !(on(ix2, iz2) ? open(ix2, iz2 - 1) : open(ix2, iz2)), dir = ix2 < NX && on(ix2, iz2) ? 1 : -1;
+        if (e && st < 0) { st = ix2; var sd = dir; } else if ((!e || dir !== sd) && st >= 0) { var z = Z0 + iz2 * R0, xa = X0 + st * R0, xb = X0 + ix2 * R0; if (sd > 0) quad(xb, z, xa, z); else quad(xa, z, xb, z); st = e ? ix2 : -1; sd = dir; } } }
+      for (var ix3 = 0; ix3 <= NX; ix3++) { var st3 = -1; for (var iz3 = 0; iz3 <= NZ; iz3++) { var e3 = iz3 < NZ && on(ix3, iz3) !== on(ix3 - 1, iz3) && !(on(ix3, iz3) ? open(ix3 - 1, iz3) : open(ix3, iz3)), dir3 = iz3 < NZ && on(ix3, iz3) ? 1 : -1;
+        if (e3 && st3 < 0) { st3 = iz3; var sd3 = dir3; } else if ((!e3 || dir3 !== sd3) && st3 >= 0) { var x3 = X0 + ix3 * R0, za = Z0 + st3 * R0, zb = Z0 + iz3 * R0; if (sd3 > 0) quad(x3, za, x3, zb); else quad(x3, zb, x3, za); st3 = e3 ? iz3 : -1; sd3 = dir3; } } }
+      var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); g.computeVertexNormals(); return g;
+    })();
+    var wellWall = add(wallGeo, sSide, [], cellarAmb);
+    var holeProxy = new T.Mesh(new T.BoxGeometry(L.HX1 - L.HX0, .004, .0686 - L.HZ0), new T.MeshBasicMaterial({ visible: false })); holeProxy.position.set((L.HX0 + L.HX1) / 2, L.CF + .002, (L.HZ0 + .0686) / 2); PAR.add(holeProxy);
 
     // ---- stairs ----
     var steelDark = basic({ color: 0x6d6a60 });
     var nosing = basic({ color: 0xc89a46 });
-    var stairsProxy = new T.Mesh(new T.BoxGeometry(L.HX1 - L.HX0, .03, L.HZ1 - L.HZ0), new T.MeshBasicMaterial({ visible: false }));
-    stairsProxy.position.set((L.HX0 + L.HX1) / 2, (L.CF + L.FL) / 2, (L.HZ0 + L.HZ1) / 2); stairsProxy.rotation.x = Math.atan2(L.CF - L.FL, L.HZ1 - L.HZ0); PAR.add(stairsProxy);
-    var rail = rod(T, [L.TX0 + .0018, stairY(.034) + .026, .034], [L.TX0 + .0018, L.FL + .026, L.HZ1 + .002], .0007, nosing); PAR.add(rail); bakes.push([rail, tunL, tunAmb]);
+    var stairsProxy = new T.Mesh(new T.BoxGeometry(.036, .03, L.HZ1 - L.HZ0), new T.MeshBasicMaterial({ visible: false }));
+    stairsProxy.position.set(-.001, (L.CF + L.FL) / 2, (L.HZ0 + L.HZ1) / 2); stairsProxy.rotation.x = Math.atan2(L.CF - L.FL, L.HZ1 - L.HZ0); PAR.add(stairsProxy);
 
     // ---- crew corridor ----
     var steelM = basic({ map: X.steel });
     var H = L.TCEIL - L.FL;
     function wallZ(x, z0, z1, y1, nu) { add(lineWall(T, { x: x, z: z0 }, { x: x, z: z1 }, L.FL, y1, .03, H, nu || 20, 10), steelM, tunL, tunAmb); }
     function wallX(z, x0, x1, y1) { add(lineWall(T, { x: x0, z: z }, { x: x1, z: z }, L.FL, y1, .03, H, 6, 10), steelM, tunL, tunAmb); }
-    wallZ(L.TX0, L.TEND, L.HZ0, L.TCEIL, 40); wallZ(L.TX0, L.HZ0, L.LZ1, L.SLAB);          // the long west wall, past the stairs to the landing
-    wallZ(L.TX1, L.TEND, L.VZ0, L.TCEIL, 30);                                              // the corridor's east wall, as far as the lobby
-    wallZ(L.TX1, L.HZ0, L.HZ1, L.SLAB);                                                     // between the stairs and the tunnel beside them
+    wallZ(L.TX0, L.TEND, L.VZ1, L.TCEIL, 40); wallX(L.VZ1, L.TX0, L.TT0, L.TCEIL);        // the corridor's west wall, and the lobby's side under the stairs' head
+    wallZ(L.TX1, L.TEND, L.VZ0, L.TCEIL, 30); wallX(L.VZ0, L.TX1, L.TE, L.TCEIL);         // the corridor's east wall, and the lobby's far side
+    wallZ(L.TT0, L.VZ1, L.DZ, L.TCEIL, 30);                                                // between the tunnel and the stairs
     wallZ(L.TE, L.VZ0, L.LZ1, L.TCEIL, 40);                                                // the tunnel's outer wall
-    wallX(L.VZ0, L.TX1, L.TE, L.TCEIL); wallX(L.LZ1, L.TX0, L.TE, L.SLAB);                 // lobby end, landing end
+    wallZ(L.LX0, L.HZ1, L.LZ1, L.SLAB); wallX(L.LZ1, L.LX0, L.TE, L.SLAB);                // the landing's side and end
     var ceilM = basic({ map: X.ceilSteel });
-    add(rectXZ(T, L.TX0, L.TE, L.TEND, L.HZ0, L.TCEIL, .03, 6, 40), ceilM, tunL, tunAmb);
-    add(rectXZ(T, L.TX1, L.TE, L.HZ0, L.LZ1, L.TCEIL, .03, 4, 20), ceilM, tunL, tunAmb);
-    add(rectXZ(T, L.TX0, L.TX1, L.HZ1, L.LZ1, L.SLAB - .0003, .03, 4, 6), ceilM, tunL, tunAmb);
-    var tunFloor = add(rectXZ(T, L.TX0, L.TE, -.104, L.LZ1, L.FL + .0003, .016, 6, 40), basic({ map: X.lino }), tunL, tunAmb);
+    add(rectXZ(T, L.TX0, L.TE, L.TEND, L.VZ1, L.TCEIL, .03, 6, 30), ceilM, tunL, tunAmb);
+    add(rectXZ(T, L.TT0, L.TE, L.VZ1, L.HZ1, L.TCEIL, .03, 4, 20), ceilM, tunL, tunAmb);
+    add(rectXZ(T, L.LX0, L.TE, .0686 + L.JOINT, L.LZ1, L.SLAB - .0003, .03, 6, 6), ceilM, tunL, tunAmb);
+    add(rectXZ(T, .0253, L.TE, L.HZ1, .0686 + L.JOINT, L.SLAB - .0003, .03, 3, 2), ceilM, tunL, tunAmb);
+    var tunFloor = add(rectXZ(T, L.LX0, L.TE, -.104, L.LZ1, L.FL + .0003, .016, 8, 40), basic({ map: X.lino }), tunL, tunAmb);
     // pipes along the ceiling
     var cream = basic({ color: 0xe8dcc0 }), red = basic({ color: 0x8e2f1f }), copper = basic({ color: 0xc27a43 });
     [[-.0085, -.1047, .0016, cream], [-.0042, -.1043, .0011, red], [.0062, -.105, .0021, cream], [.0022, -.1039, .0008, copper]].forEach(function (pp) {
-      var m = rod(T, [pp[0], pp[1], L.TEND], [pp[0], pp[1], .004], pp[2], pp[3], 10); PAR.add(m); bakes.push([m, tunL, tunAmb]);
+      var m = rod(T, [pp[0], pp[1], L.TEND], [pp[0], pp[1], L.VZ1 - .001], pp[2], pp[3], 10); PAR.add(m); bakes.push([m, tunL, tunAmb]);
     });
-    for (var zb = -.004; zb > L.TEND; zb -= .028) {
+    for (var zb = -.040; zb > L.TEND; zb -= .028) {
       var br = add(new T.BoxGeometry(L.TX1 - L.TX0 - .0008, .0012, .0012), red, tunL, tunAmb); br.position.set(L.TXC, L.TCEIL - .0006, zb);
     }
     // caged bulbs
@@ -664,8 +680,8 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     });
     // watertight door frame halfway, with its door swung back against the wall
     (function () {
-      var sh = new T.Shape(); sh.moveTo(L.TX1, L.FL); sh.lineTo(L.TE, L.FL); sh.lineTo(L.TE, L.TCEIL); sh.lineTo(L.TX1, L.TCEIL); sh.lineTo(L.TX1, L.FL);
-      var dmx = (L.TX1 + L.TE) / 2, x0 = dmx - .0085, x1 = dmx + .0085, y0 = L.FL + .004, y1 = L.TCEIL - .0065, rr = .004;
+      var sh = new T.Shape(); sh.moveTo(L.TT0, L.FL); sh.lineTo(L.TE, L.FL); sh.lineTo(L.TE, L.TCEIL); sh.lineTo(L.TT0, L.TCEIL); sh.lineTo(L.TT0, L.FL);
+      var dmx = (L.TT0 + L.TE) / 2, x0 = dmx - .0085, x1 = dmx + .0085, y0 = L.FL + .004, y1 = L.TCEIL - .0065, rr = .004;
       var hole = new T.Path(); hole.moveTo(x0 + rr, y0); hole.lineTo(x1 - rr, y0); hole.quadraticCurveTo(x1, y0, x1, y0 + rr); hole.lineTo(x1, y1 - rr); hole.quadraticCurveTo(x1, y1, x1 - rr, y1);
       hole.lineTo(x0 + rr, y1); hole.quadraticCurveTo(x0, y1, x0, y1 - rr); hole.lineTo(x0, y0 + rr); hole.quadraticCurveTo(x0, y0, x0 + rr, y0); sh.holes.push(hole);
       var fg = new T.ExtrudeGeometry(sh, { depth: .003, bevelEnabled: false, curveSegments: 6 });
@@ -682,7 +698,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       doorProxy = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, .006), new T.MeshBasicMaterial({ visible: false })); doorProxy.position.copy(leaf.position); doorPivot.add(doorProxy);
     })();
     var sign = add(new T.PlaneGeometry(.018, .0056), basic({ map: X.sign, side: T.FrontSide }), tunL, tunAmb);
-    sign.position.set(L.TX0 + .0004, -.113, -.03); sign.rotation.y = Math.PI / 2;
+    sign.position.set(L.TX0 + .0004, -.113, -.06); sign.rotation.y = Math.PI / 2;
 
     PAR = HG;
     // ---- the music box hall: a pie-slice room with its tip cut off by a straight oak wall. You come up a stair tower
@@ -1130,7 +1146,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     glows.forEach(function (g) { g.userData.op0 = g.material.opacity; });
 
     return {
-      HG: HG, ACC: ACC, X: X, stones: stones, doorPivot: doorPivot, doorWheel: doorWheel, doorProxy: doorProxy, lidPivot: lidPivot, lid: lid, holeProxy: holeProxy, stairsProxy: stairsProxy,
+      HG: HG, ACC: ACC, X: X, stones: stones, wellWall: wellWall, doorPivot: doorPivot, doorWheel: doorWheel, doorProxy: doorProxy, lidPivot: lidPivot, lid: lid, holeProxy: holeProxy, stairsProxy: stairsProxy,
       tunFloor: tunFloor, hallFloor: hallFloor, cabProxy: cabProxy, scaf: scaf, crane: crane, cr: cr, crState: crState,
       stair: stair, crane: crane,
       cabAt: cabAt, setCrane: setCrane, wheel: wheel, wheelSpin: wheelSpin, wheelProxy: wheelProxy, fx: fx, animate: animate, DX: DX, DZ: DZ, deckPoly: deckPoly, onDeck: onDeck, deck: deck, lid: lid, LIDY: LIDY, HX: HX, HZ: HZ, DECK: DECK, CAGE: CAGE, BC: { x: BCx, z: BCz }, box: box,
@@ -1279,13 +1295,13 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
     }
     function inTunnel(x, z) {
       var q = toL(x, z), X0 = L.TX0, X1 = L.TX1, E = L.TE;
-      if (q.x > X0 && q.x < X1 && q.z > -.112 && q.z < L.VZ0 + .001) return true;   // the corridor
-      if (q.x > X0 && q.x < E && q.z > L.VZ0 && q.z < L.HZ0) return true;           // the lobby by the stairs' head
-      if (q.x > X1 && q.x < E && q.z > L.VZ0 && q.z < L.LZ1) return true;           // the tunnel beside the stairs
-      if (q.x > X0 && q.x < E && q.z > L.HZ1 && q.z < L.LZ1) return true;           // the landing at the foot of the stairs
+      if (q.x > X0 && q.x < X1 && q.z > -.112 && q.z < L.VZ1) return true;          // the corridor
+      if (q.x > X0 && q.x < E && q.z > L.VZ0 && q.z < L.VZ1) return true;           // the lobby at its end
+      if (q.x > L.TT0 && q.x < E && q.z > L.VZ0 && q.z < L.LZ1) return true;        // the tunnel beside the stairs
+      if (q.x > L.LX0 && q.x < E && q.z > L.HZ1 && q.z < L.LZ1) return true;        // the landing at the foot of the stairs
       return false;
     }
-    var TLV = [[L.TXC, L.HZ1 + .004], [L.TXC, .084], [.022, .084], [.022, L.DZ + .011], [.022, L.VZ0 + .014], [L.TXC, L.VZ0 + .002], [L.TXC, -.104]];
+    var TLV = [[-.001, L.HZ1 + .004], [-.001, .082], [.039, .082], [.039, L.DZ + .011], [.039, -.041], [L.TXC, -.041], [L.TXC, -.104]];
     var TLS = [0]; for (var tli = 1; tli < TLV.length; tli++) TLS.push(TLS[tli - 1] + Math.hypot(TLV[tli][0] - TLV[tli - 1][0], TLV[tli][1] - TLV[tli - 1][1]));
     var sEnd = TLS[TLS.length - 1], sDoorStop = TLS[3], sDoor = TLS[3] + .011;
     function tPt(sv) { sv = Math.max(0, Math.min(sEnd, sv)); var i = 1; while (i < TLS.length - 1 && TLS[i] < sv) i++; var f = (sv - TLS[i - 1]) / (TLS[i] - TLS[i - 1] || 1), a = TLV[i - 1], b = TLV[i]; return toW(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f); }
@@ -1367,7 +1383,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       if (S.q) return;
       if (S.hatch < 1) { openHatch(); return; }
       say('Going down', CRANE_ON ? 'Down the stairs under the cellar floor.' : 'From the bottom of these stairs it walks you to the music box by itself, keeping it in view. Tap the screen to stop and walk on your own.');
-      var STP = toW(L.TXC, L.HZ0 - .005), SB = toW(L.TXC, L.HZ1 + .004), here = toL(S.x, S.z), via = [];
+      var STP = toW(-.001, L.HZ0 - .005), SB = toW(-.001, L.HZ1 + .004), here = toL(S.x, S.z), via = [];
       if (here.z > L.HZ0 - .002) {   // you are beside or beyond the open stones: go round them, not over them
         var side = here.x > (L.HX0 + L.HX1) / 2 ? L.HX1 + .008 : L.HX0 - .008;
         if (Math.abs(here.x - (L.HX0 + L.HX1) / 2) < (L.HX1 - L.HX0) / 2 + .006) via.push(toW(side, here.z));
@@ -1465,7 +1481,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var st = B.stair;
       function toHatch() {
         if (tS({ x: S.x, z: S.z }) > .003) { alongTo(0, -.05, toHatch); return; }
-        var STP = toW(L.TXC, L.HZ0 - .005);
+        var STP = toW(-.001, L.HZ0 - .005);
         var keys = [{ yaw: Math.PI + L.ACC.turn, pitch: .35, d: .6 }];
         var rise = EXPLORE && G.hatchUp;
         keys.push({ x: STP.x, z: STP.z, d: 2.6, lin: 1, steps: 1, pitch: .1, fy: function (S) { return WALK_EYE(toL(S.x, S.z).z); }, go: rise ? function () { S.hatchV = -1; snd('thump', .5); setTimeout(function () { snd('creak', .4); }, 300); } : null });
@@ -1884,19 +1900,16 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       mbG.updateMatrixWorld(true);
       B.stones.forEach(function (m) {
         if (!ok) return;
-        var pa = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
-        for (var i = 8; i < 12; i++) {
-          v.set(m.position.x + pa.getX(i), L.CF, m.position.z + pa.getZ(i)); mbG.localToWorld(v);
-          var r = G.__floorUV(v.x, v.z, v.y); if (!r) { ok = false; return; }
-          uv.setXY(i, r.u, r.v); fm = r.mesh;
-        }
-        uv.needsUpdate = true;
+        if (fm) return;
+        v.set(m.position.x, L.CF, m.position.z); mbG.localToWorld(v);
+        var r = G.__floorUV(v.x, v.z, v.y); if (!r) { ok = false; return; } fm = r.mesh;
+        var pa = m.geometry.attributes.position;
       });
       if (!ok || !fm) return;
-      var fc = new T.Color(G.__stoneTint || 0xf69754); G.__floorCol = fm.material.color && fm.material.color.getHexString();
-      var top = new T.MeshBasicMaterial({ map: fm.material.map, color: fc, toneMapped: false, side: T.DoubleSide }); top.clippingPlanes = B.stones[0].material[2].clippingPlanes || null;
-      var side = new T.MeshBasicMaterial({ map: fm.material.map, color: fc.clone().multiplyScalar(.6), toneMapped: false }); side.clippingPlanes = top.clippingPlanes;
-      B.stones.forEach(function (m) { m.material = [side, side, top, m.material[3], side, side]; });
+      var fc = new T.Color(G.__stoneTint || 0xf69754);
+      var side = new T.MeshBasicMaterial({ map: fm.material.map, color: fc.clone().multiplyScalar(.72), toneMapped: false, side: T.DoubleSide }); side.clippingPlanes = B.stones[0].material[0].clippingPlanes || null;
+      B.stones.forEach(function (m) { m.material = [side, side, m.material[2], m.material[3], side, side]; });
+      if (B.wellWall) B.wellWall.material = side;
       SKIN.done = true;
     }
     // the pair of doors between the stair tower and the landing
@@ -2700,7 +2713,7 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       var o = hit.object, p = HG.worldToLocal(hit.point.clone());
       if (st.proxies.indexOf(o) >= 0 || o === st.towerProxy || o === st.exitProxy) { toLanding(); return; }
       if (o === B.stairsProxy || o.userData.stairs) { goUp(); return; }
-      if (o === B.doorProxy && S.door < 1) { walkTo(toW(.022, .03)); return; }
+      if (o === B.doorProxy && S.door < 1) { walkTo(toW(.039, .02)); return; }
       if (o === B.lid || boxMeshes().indexOf(o) >= 0) { onBox(); return; }
       if (o === B.deck || inDais(p)) { walkTo(st.D); return; }
       if (o.parent === st.g && p.y > L.FL + .012) { toLanding(); return; }
@@ -2792,7 +2805,9 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
         dt = Math.min(.05, dt || .016); S.t += dt;
         if (S.hatchV) { S.hatch = Math.max(0, Math.min(1, S.hatch + (S.hatchV > 0 ? 1 : -1) * dt / 1.1)); if (S.hatch >= 1 || S.hatch <= 0) S.hatchV = 0; }
         if (B.stones && !SKIN.done && SKIN.tries++ < 60) { try { stoneSkin(); } catch (x) { } }
-        if (B.stones) B.stones.forEach(function (m, i) { var k = Math.max(0, Math.min(1, (S.hatch * 1.45 - i * .05))); m.position.y = m.userData.y0 - m.userData.drop * ease(k); });
+        if (B.stones) { var sk = function (row) { return ease(Math.max(0, Math.min(1, S.hatch * 1.56 - (row - 2) * .08))); };
+          B.stones.forEach(function (m) { m.position.y = m.userData.y0 - m.userData.drop * sk(m.userData.row); });
+          if (G.__stoneCopies) G.__stoneCopies.forEach(function (c) { c.mesh.visible = true; c.sink((c.row - 1) * L.RISE * sk(c.row)); }); }
         if (S.mode === 'free' && !S.q) freeStep(dt);
         else if ((S.mode === 'lower' || S.mode === 'landing') && S.inHall && !S.q && !S.auto && !(TOUR && !TOUR.stop) && B.stair && B.stair.nav) freeStart(true);
         if (S.mode !== 'free' && document.body.classList.contains('free')) { document.body.classList.remove('free'); FREE.stick = null; stickUI(null); }
@@ -7495,7 +7510,7 @@ three/build/three.module.js:
   window.__floorUV = function (px, pz, py) {
     var d = D(); if (!d || !d.scene) return null;
     var sc = V(d.scene), mbG = window.mbG, hits = null;
-    function under(o) { for (var p = o; p; p = p.parent) if (p === mbG || p.name === 'cellarTrapdoor') return true; return false; }
+    function under(o) { for (var p = o; p; p = p.parent) if (p === mbG || p.name === 'cellarTrapdoor' || p.name === 'cellarStone') return true; return false; }
     function tryMesh(o) {
       var g = o.geometry, pa = g && g.attributes && g.attributes.position, uv = g && g.attributes && g.attributes.uv; if (!pa || !uv) return null;
       if (!g.boundingBox) g.computeBoundingBox();
@@ -7522,47 +7537,56 @@ three/build/three.module.js:
   };
   function V(x) { return typeof x === 'function' ? x() : x; }   // the page's dbg gives some of these as values, some as functions
   function makeLid() {
-    var d = D(), L = window.WALK_LAYOUT, toW = window.WALK_TOW; if (!d || !L || !toW || !d.room3 || !d.scene) return null;
+    // The way down is the cellar floor's own stones. Nothing is drawn over the floor: the house's floor is left out only
+    // where a stone that sinks lies, and that stone is a true copy of the floor's own stone there (its shape, bevel, texture
+    // and light), so before anything moves the floor looks exactly as it always does. The walk below sinks the copies.
+    var d = D(), L = window.WALK_LAYOUT, toW = window.WALK_TOW; if (!d || !L || !L.STONES || !toW || !d.room3 || !d.scene) return null;
     var room = d.room3(); if (!room || !room.cellar) return null;
-    var sc = V(d.scene), Mesh = null, Box = null, Mat = null;
-    sc.traverse(function (o) { if (!o.isMesh || o.isInstancedMesh) return; if (!Mesh && o.constructor.name !== 'SkinnedMesh') Mesh = o.constructor; if (!Box && o.geometry && o.geometry.type === 'BoxGeometry') Box = o.geometry.constructor; if (!Mat && o.material && o.material.type === 'MeshStandardMaterial') Mat = o.material.constructor; });
-    if (!Mesh || !Box || !Mat) return null;
-    var V3 = V(d.cam).position.constructor, rc = room.c, ru = room.u, rn = room.n;
-    // the walk's cellar frame: x along the house's u axis, z along n, from the room's centre; y is the world's
-    var spot = function (x, yy, z) { return new V3(rc[0] + x * ru[0] + z * rn[0], yy, rc[2] + x * ru[2] + z * rn[2]); };
-    var fw = L.HX1 - L.HX0, fl = L.HZ1 - L.HZ0, c = toW((L.HX0 + L.HX1) / 2, (L.HZ0 + L.HZ1) / 2), y = isFinite(room.cellar.y) ? room.cellar.y : L.CF;   // the house's own cellar floor
-    var p0 = spot(c.x, y, c.z), px = spot(c.x + 1, y, c.z).sub(p0), pz = spot(c.x, y, c.z + 1).sub(p0);
-    var g = new Mesh(new Box(.0001, .0001, .0001), new Mat({ visible: false })); g.name = 'cellarTrapdoor';
-    g.position.copy(p0); g.rotation.y = -Math.atan2(px.z, px.x);
-    // ten of the floor's own stones, lying flush: the same stones that sink into steps when you go down
-    var SN = 10, srun = fl / SN, under0 = new Mat({ color: 0x3b2414, roughness: 1 });
-    var u0 = new Mesh(new Box(fw, .0002, fl), under0); u0.position.set(0, -.0004, 0); g.add(u0);   // the dark joints between the stones
-    var edge = new Mat({ color: 0x5a3a22, roughness: 1 });   // the dark joint round the stones, as on the walk below
-    [[-fw / 2 - .0006, fl + .0024, .0012], [fw / 2 + .0006, fl + .0024, .0012]].forEach(function (q) { var e2 = new Mesh(new Box(q[2], .0004, q[1]), edge); e2.position.set(q[0], 0, 0); g.add(e2); });
-    [-fl / 2 - .0006, fl / 2 + .0006].forEach(function (z) { var e3 = new Mesh(new Box(fw, .0004, .0012), edge); e3.position.set(0, 0, z); g.add(e3); });
-    var skin = null, tops = [];
-    for (var k = 0; k < SN; k++) {
-      var geo = new Box(fw - .0003, .0006, srun - .0004), zc = -fl / 2 + (k + .5) * srun;
-      var m = new Mesh(geo, new Mat({ color: 0xc58a58, roughness: .9 })); m.position.set(0, -.0003 + .00001, zc); g.add(m); tops.push(m);
+    var sc = V(d.scene), V3 = V(d.cam).position.constructor, rc = room.c, ru = room.u, rn = room.n;
+    var y = isFinite(room.cellar.y) ? room.cellar.y : L.CF;
+    var spot = function (x, yy, z) { var w = toW(x, z); return new V3(rc[0] + w.x * ru[0] + w.z * rn[0], yy, rc[2] + w.x * ru[2] + w.z * rn[2]); };
+    var q0 = L.STONES[0], p0 = spot((q0[1] + q0[2]) / 2, y, (q0[3] + q0[4]) / 2), hit = window.__floorUV(p0.x, p0.z, y);
+    if (!hit) return null;
+    var fm = hit.mesh, fg = fm.geometry, MeshC = fm.constructor, GeoC = fg.constructor, AttrC = fg.attributes.position.constructor, M4 = fm.matrixWorld.constructor;
+    fm.updateMatrixWorld(true);
+    var e = fm.matrixWorld.elements, inv = new M4().copy(fm.matrixWorld).invert(), names = Object.keys(fg.attributes), idx = fg.index, n = idx ? idx.count : fg.attributes.position.count;
+    var J = L.JOINT, K = 31.25, toL = function (X, Z) { var dx = X - rc[0], dz = Z - rc[2]; return [dx * ru[0] + dz * ru[2], dx * rn[0] + dz * rn[2]]; };
+    var tris = [];   // every triangle of the floor, with its centre in the cellar frame and its highest point
+    for (var t = 0; t + 2 < n; t += 3) {
+      var ii = [idx ? idx.getX(t) : t, idx ? idx.getX(t + 1) : t + 1, idx ? idx.getX(t + 2) : t + 2], cx = 0, cz = 0, my = -1e9;
+      ii.forEach(function (i) { var pa = fg.attributes.position, x = pa.getX(i), yy = pa.getY(i), z = pa.getZ(i), X = e[0] * x + e[4] * yy + e[8] * z + e[12], Y = e[1] * x + e[5] * yy + e[9] * z + e[13], Z = e[2] * x + e[6] * yy + e[10] * z + e[14], l = toL(X, Z); cx += l[0] / 3; cz += l[1] / 3; my = Math.max(my, Y); });
+      tris.push([ii, cx, cz, my]);
     }
-    g.userData.skin = function () {   // once the floor is there to read, give the stones its texture at their own spots
-      var fm = null;
-      tops.forEach(function (m) {
-        var gg = m.geometry, pa = gg.attributes.position, uv = gg.attributes.uv; m.updateMatrixWorld(true);
-        for (var i = 8; i < 12; i++) {   // the top face of a box
-          var v = new V3(pa.getX(i), pa.getY(i), pa.getZ(i)).applyMatrix4(m.matrixWorld), r = window.__floorUV(v.x, v.z, y);
-          if (!r) return; uv.setXY(i, r.u, r.v); fm = r.mesh;
-        }
-        uv.needsUpdate = true;
+    var copies = window.__stoneCopies = [];
+    L.STONES.forEach(function (q) {
+      var vals = {}; names.forEach(function (k) { vals[k] = []; });
+      var sums = {}; names.forEach(function (k) { sums[k] = null; });
+      var cnt = 0;
+      tris.forEach(function (tr) {
+        if (tr[1] < q[1] - J * .9 || tr[1] > q[2] + J * .9 || tr[2] < q[3] - J * .9 || tr[2] > q[4] + J * .9 || tr[3] < y - .0006 || tr[3] > y + .003) return;   // the stone itself: not the bedding under it, nor the house floor overhead
+        tr[0].forEach(function (i) {
+          names.forEach(function (k) { var at = fg.attributes[k], sz = at.itemSize; for (var c = 0; c < sz; c++) { var v = c === 0 ? at.getX(i) : c === 1 ? at.getY(i) : c === 2 ? at.getZ(i) : at.getW(i); if (k === 'position' && c === 1) v += 1; vals[k].push(v); } });
+          cnt++;
+        });
       });
-      if (!fm) return false;
-      var mat = new Mat({ map: fm.material.map, color: window.__stoneTintHouse || 0xd17e4f, roughness: fm.material.roughness !== undefined ? fm.material.roughness : .9, metalness: 0 });
-      tops.forEach(function (m) { m.material = [m.material, m.material, mat, m.material, m.material, m.material]; });
-      return true;
-    };
-    sc.add(g);
-    var hw = fw / 2 + .0012, hl = fl / 2 + .0012;
-    quad = [[-hw, -hl], [hw, -hl], [hw, hl], [-hw, hl]].map(function (q) { var w2 = toW((L.HX0 + L.HX1) / 2 + q[0], (L.HZ0 + L.HZ1) / 2 + q[1]); return spot(w2.x, y + .0005, w2.z); });
+      if (!cnt) return;
+      // the joint round the stone: a piece of bedding at the joints' depth, in the floor's own texture
+      var avg = {}; names.forEach(function (k) { var sz = fg.attributes[k].itemSize, a = []; for (var c = 0; c < sz; c++) { var sum = 0; for (var v = c; v < vals[k].length; v += sz) sum += vals[k][v]; a.push(sum / cnt); } avg[k] = a; });
+      var corners = [[q[1] - J, q[3] - J], [q[2] + J, q[3] - J], [q[2] + J, q[4] + J], [q[1] - J, q[4] + J]].map(function (c2) { var w = spot(c2[0], L.STONE_Y, c2[1]).applyMatrix4(inv); return { p: [w.x, w.y + 1, w.z], uv: [c2[0] * K, c2[1] * K] }; });
+      [[0, 2, 1], [0, 3, 2]].forEach(function (tri) { tri.forEach(function (ci) { var c3 = corners[ci]; names.forEach(function (k) { var v = k === 'position' ? c3.p : k === 'uv' ? c3.uv : k === 'normal' ? [0, 1, 0] : avg[k]; for (var c = 0; c < fg.attributes[k].itemSize; c++) vals[k].push(v[c]); }); }); });
+      var geo = new GeoC(); names.forEach(function (k) { var at = fg.attributes[k]; geo.setAttribute(k, new AttrC(new Float32Array(vals[k]), at.itemSize, at.normalized)); });
+      var m = new MeshC(geo, fm.material); m.name = 'cellarStone'; m.matrixAutoUpdate = false;
+      // at the scene's top level: the floor's own group is also drawn mirrored (the floor's sheen), which would show a sunk stone in the air
+      var base = new M4().copy(fm.matrixWorld).multiply(new M4().makeTranslation(0, -1, 0));
+      m.matrix.copy(base); sc.add(m);
+      copies.push({ mesh: m, row: q[0], sink: function (dd) { m.matrix.copy(base); m.matrix.elements[13] -= dd; m.matrixWorldNeedsUpdate = true; } });
+    });
+    // the marker the rest of this page uses for "the way down is showing here"; it draws nothing
+    var g = new MeshC(new GeoC(), fm.material); g.name = 'cellarTrapdoor'; g.visible = true; sc.add(g);
+    var xs = [], zs = []; L.STONES.forEach(function (q2) { xs.push(q2[1], q2[2]); zs.push(q2[3], q2[4]); });
+    var X0 = Math.min.apply(null, xs), X1 = Math.max.apply(null, xs), Z0 = Math.min.apply(null, zs), Z1 = Math.max.apply(null, zs);
+    quad = [[X0, Z0], [X1, Z0], [X1, Z1], [X0, Z1]].map(function (c4) { return spot(c4[0], y + .0005, c4[1]); });
+    g.userData.skin = function () { return true; }; g.userData.skinned = true;
     return g;
   }
   function hitLid(x, y) {
@@ -7596,7 +7620,7 @@ three/build/three.module.js:
   setInterval(function () {
     var on = inCellar(), d = D();
     if (window.PRELOAD && !prepped && d && window.ready3 && window.view3d && window.walkInit) setTimeout(window.hatchPrep, 0);
-    if (!lid && d && window.ready3 && lidTry < 50) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
+    if (!lid && d && window.ready3 && lidTry < 400) { lidTry++; try { lid = makeLid(); } catch (e) { lid = null; } }
     if (lid && !lid.userData.skinned && (lid.userData.skinTry = (lid.userData.skinTry || 0) + 1) < 40) { try { if (lid.userData.skin()) { lid.userData.skinned = true; d.draw && d.draw(); } } catch (e) { } }
     var see = false; try { see = on && d.inside() > 0; } catch (e) { }
     if (lid && lid.visible !== see) { lid.visible = see; try { d.draw(); } catch (e) { } }
