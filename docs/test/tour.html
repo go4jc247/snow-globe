@@ -1976,6 +1976,39 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       V.dirty && V.dirty();
       say('The spring drum, cap off', 'The drum cover, its gear and the bridge are lifted away so you can see the clock spring. Walk down to it, and wind the box to watch it tighten round the arbor.');
     }
+    // ---------- the hidden close-up (#works on the page's address): the view held still on the winding wheel, the fan,
+    // the open spring drum and the stop lever, near enough to see them work and tap them ----------
+    function worksShortcut() {
+      var st = B.stair; if (!st) return;
+      springShortcut();   // into the hall, the drum's cover lifted away
+      leverPrep();
+      var P = (mbM.userData || {}).parts || {}, fly = P.governor && P.governor.getObjectByName('fly');
+      var parts = [B.wheelProxy, fly, LEV.lv && (LEV.lv.children[1] || LEV.lv), P.mainspring || P.springBarrel].filter(Boolean);
+      var pts = parts.map(function (o) { var v = new T.Vector3(); o.getWorldPosition(v); return v; });
+      var c = new T.Vector3(); pts.forEach(function (v) { c.add(v); }); c.multiplyScalar(1 / pts.length);
+      var rad = 0; pts.forEach(function (v) { rad = Math.max(rad, v.distanceTo(c)); }); rad = Math.max(rad, .01);
+      var fov = baseFov() * Math.PI / 180, asp = Math.min(1, innerWidth / innerHeight), dist = rad / Math.tan(fov / 2 * asp) * .95;
+      var bc = new T.Vector3(); mbM.getWorldPosition(bc); var away = c.clone().sub(bc); away.y = 0; away.normalize();
+      var own = function (h) { for (var p = h.object; p; p = p.parent) if (p === B.wheel || p === fly || p === LEV.lv || p === P.springBarrel) return true; return false; };
+      var objs = blockers.concat(boxMeshes()), best = null;
+      [.75, 1, .55, 1.2].forEach(function (el) {
+        for (var az = 0; az < 24; az++) {
+          var a = az / 24 * Math.PI * 2, dir = new T.Vector3(Math.cos(el) * Math.sin(a), Math.sin(el), Math.cos(el) * Math.cos(a)), eye = c.clone().addScaledVector(dir, dist), seen = 0;
+          pts.forEach(function (v) { var d = v.distanceTo(eye), rc = new T.Raycaster(eye, v.clone().sub(eye).normalize(), .0005, d * .97); if (!rc.intersectObjects(objs, false).filter(function (h) { return !own(h); }).length) seen++; });
+          var e2 = eye.clone(); mbG.worldToLocal(e2); var inRoom = hallOK(e2.x, e2.z, .002);
+          var flat = dir.clone(); flat.y = 0; flat.normalize();
+          var score = seen * 10 + (inRoom ? 3 : 0) - Math.abs(el - .75) + 6 * flat.dot(away);
+          if (!best || score > best.score) best = { score: score, eye: eye, seen: seen };
+        }
+      });
+      var eL = best.eye.clone(); mbG.worldToLocal(eL); var cL = c.clone(); mbG.worldToLocal(cL);
+      S.mode = 'comb'; S.from = 'button'; S.x = eL.x; S.y = eL.y; S.z = eL.z;
+      S.yaw = Math.atan2(cL.x - eL.x, cL.z - eL.z); S.pitch = Math.atan2(cL.y - eL.y, Math.hypot(cL.x - eL.x, cL.z - eL.z));
+      document.body.classList.remove('free'); stickUI(null);
+      G.__works = { seen: best.seen, of: pts.length };
+      V.dirty && V.dirty();
+      say('The works up close', 'The winding wheel, the governor fan, the open spring drum and the stop lever. Tap the wheel to wind it, and tap the lever to start or stop the box.');
+    }
     // ---------- a close look at the governor: the fan on top of the worm that keeps the box from racing ----------
     function lookAtGovernor() {
       standOnTop();
@@ -2632,10 +2665,11 @@ g=x.createLinearGradient(0,ty-h*.12,0,h);g.addColorStop(0,'rgba(8,10,8,0)');g.ad
       tour: tourWalk,
       down: function () { if (S.on) return; if (EXPLORE) { exploreDown(); return; } tourWalk(); },
       spring: function () { if (!S.on) { if (EXPLORE) exploreDown(); else enter(); } springShortcut(); },
+      works: function () { if (!S.on) { if (EXPLORE) exploreDown(); else enter(); } worksShortcut(); },
       leave: function () { leave(); },   // from the house's own cellar: open the hatch and walk down to the music box
       resize: function (k) { resizeBox(k); },
       _phys: function () { return PHS; },   // for checking the mechanics
-      _free: function () { return { FREE: FREE, start: freeStart, grounds: grounds, S: S, nav: B.stair && B.stair.nav, st: B.stair, tap: freeTap }; },
+      _free: function () { return { FREE: FREE, LEV: LEV, B: B, start: freeStart, grounds: grounds, S: S, nav: B.stair && B.stair.nav, st: B.stair, tap: freeTap }; },
       _wind: function () { windByHand(); }, _goUp: function () { goUp(); }, _toLanding: function (cb) { toLanding(cb); }, _fromLanding: function (cb) { fromLanding(cb); },
       _route: function (a, b) { return hallRoute(a, b); }, _ok: function (x, z, m) { return hallOK(x, z, m); }, _segOK: function (a, b) { return segOK(a, b); },
       climb: function (cb) { climb(cb); }, onBox: function (cb) { onBox(cb); }, getDown: function () { getDown(); },
@@ -7384,7 +7418,7 @@ three/build/three.module.js:
   addEventListener('click', function (e) { if (lid && lid.visible && hitLid(e.clientX, e.clientY)) { e.stopPropagation(); e.preventDefault(); } }, true);
   // The hidden shortcut: the page's address ending in #spring opens the gift, takes the house to its cellar without
   // showing it, goes down the hatch and puts you on the music room's landing with the spring drum's cap off.
-  var springGo = /(^|[#&?])spring\b/i.test((location.hash || '') + ' ' + (location.search || ''));
+  var hs = (location.hash || '') + ' ' + (location.search || ''), worksGo = /(^|[#&?])works\b/i.test(hs), springGo = worksGo || /(^|[#&?])spring\b/i.test(hs);
   if (springGo) (function wait(n) {
     var d = D(); if (!(d && window.ready3 && window.view3d && window.walkInit && d.run) || (window.PRELOAD && !prepped)) { if (n < 600) setTimeout(function () { wait(n + 1); }, 200); return; }
     try {
@@ -7393,7 +7427,7 @@ three/build/three.module.js:
       if (d.lvl() !== 1) { d.bedNow(1, 1); d.run(1); d.goDown(); d.run(16); }
     } catch (e) { console.error('spring shortcut: house', e); }
     window.hatchDown();
-    (function go(k) { if (window.WK && WK.spring) { try { WK.spring(); } catch (e) { console.error('spring shortcut', e); } return; } if (k < 200) setTimeout(function () { go(k + 1); }, 150); })(0);
+    (function go(k) { if (window.WK && WK.spring) { try { if (worksGo && WK.works) WK.works(); else WK.spring(); } catch (e) { console.error('spring shortcut', e); } return; } if (k < 200) setTimeout(function () { go(k + 1); }, 150); })(0);
   })(0);
   setInterval(function () {
     var on = inCellar(), d = D();
